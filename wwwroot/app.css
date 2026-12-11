@@ -833,29 +833,21 @@ button.primary:disabled {
     margin-top: 0.25rem;
 }
 
-.day-side {
-    align-content: start;
+.columns.day {
+    align-items: start;
 }
 
-.day-side label {
+.day label {
     display: block;
     margin: 0.75rem 0 0.25rem;
     color: var(--text-muted);
 }
 
-.day-values .facts {
-    grid-template-columns: auto 1fr;
-}
-
-.day-values .facts + h2, .day-values p + h2 {
-    margin-top: 1.25rem;
-}
-
-.day-side .session, .week-impact {
+.day .session, .week-impact {
     margin-top: 0.75rem;
 }
 
-.day-side .session .icon {
+.day .session .icon {
     vertical-align: middle;
 }
 

@@ -57,44 +57,40 @@ else
             <p role="status" class="muted">@Chat.Activity</p>
         }
 
-        <div class="columns">
-            <DayValuesCard Values="DayValues.Of(Sync.Snapshot, date)" Date="date" />
-
-            <div class="stack day-side">
-                <section class="card">
-                    <h2>Geplant</h2>
-                    @if (Sessions.Count == 0)
-                    {
-                        <p class="muted">@(Planner.Plan?.WeekOf(date) is null ? "Für diesen Tag gibt es keinen Trainingsplan." : "Kein Training geplant.")</p>
-                    }
-                    @foreach (var session in Sessions)
-                    {
-                        <div class="session @(session.KeySession ? "key" : null)" @key="session.Id">
-                            <p><Icon Name="@Format.SportIcon(session.Sport)" Size="16" /> @session.Name</p>
-                            <p class="muted">@Format.SessionDetails(session)@(session.KeySession ? " · Schlüsseleinheit" : "")@(session.Status == PlanSessionStatus.Planned ? "" : $" · {Format.SessionStatusName(session.Status)}")</p>
-                            <p>@session.Description</p>
-                            <SessionSteps Session="session" />
-                        </div>
-                    }
-                </section>
-
-                @if (_day is { } day && date <= _today)
+        <div class="columns day">
+            <section class="card">
+                <h2>Geplant</h2>
+                @if (Sessions.Count == 0)
                 {
-                    <section class="card">
-                        <div class="card-header">
-                            <h2>Selbstcheck</h2>
-                            <span role="status" class="muted">@_status</span>
-                        </div>
-                        <p class="muted">1 ist schlecht, 5 ist sehr gut.</p>
-                        <RatingScale Label="Schlafgefühl" @bind-Value="day.Sleep" @bind-Value:after="SaveCheckAsync" />
-                        <RatingScale Label="Beine" @bind-Value="day.Legs" @bind-Value:after="SaveCheckAsync" />
-                        <RatingScale Label="Motivation" @bind-Value="day.Motivation" @bind-Value:after="SaveCheckAsync" />
-                        <label for="notizen">Wie geht es dir?</label>
-                        <textarea id="notizen" rows="3" maxlength="1000" placeholder="Zum Beispiel: Beine schwer vom Badminton"
-                                  @bind="day.Notes" @bind:after="SaveCheckAsync"></textarea>
-                    </section>
+                    <p class="muted">@(Planner.Plan?.WeekOf(date) is null ? "Für diesen Tag gibt es keinen Trainingsplan." : "Kein Training geplant.")</p>
                 }
-            </div>
+                @foreach (var session in Sessions)
+                {
+                    <div class="session @(session.KeySession ? "key" : null)" @key="session.Id">
+                        <p><Icon Name="@Format.SportIcon(session.Sport)" Size="16" /> @session.Name</p>
+                        <p class="muted">@Format.SessionDetails(session)@(session.KeySession ? " · Schlüsseleinheit" : "")@(session.Status == PlanSessionStatus.Planned ? "" : $" · {Format.SessionStatusName(session.Status)}")</p>
+                        <p>@session.Description</p>
+                        <SessionSteps Session="session" />
+                    </div>
+                }
+            </section>
+
+            @if (_day is { } day && date <= _today)
+            {
+                <section class="card">
+                    <div class="card-header">
+                        <h2>Selbstcheck</h2>
+                        <span role="status" class="muted">@_status</span>
+                    </div>
+                    <p class="muted">1 ist schlecht, 5 ist sehr gut.</p>
+                    <RatingScale Label="Schlafgefühl" @bind-Value="day.Sleep" @bind-Value:after="SaveCheckAsync" />
+                    <RatingScale Label="Beine" @bind-Value="day.Legs" @bind-Value:after="SaveCheckAsync" />
+                    <RatingScale Label="Motivation" @bind-Value="day.Motivation" @bind-Value:after="SaveCheckAsync" />
+                    <label for="notizen">Wie geht es dir?</label>
+                    <textarea id="notizen" rows="3" maxlength="1000" placeholder="Zum Beispiel: Beine schwer vom Badminton"
+                              @bind="day.Notes" @bind:after="SaveCheckAsync"></textarea>
+                </section>
+            }
         </div>
 
         @if (_selected is { } selected)

@@ -231,8 +231,8 @@ Der einzige Plan der App, im Tab „Plan“ unter „Training“ (`/trainingspla
 
 ## Trainingstag
 Seite `/tag/{JJJJ-MM-TT}`, ohne Datum heute, mit Pfeilen zum vorherigen und nächsten Tag. Vergangene Tage nur zum Ansehen.
-- **Inhalt:** Tageswerte (`DayValues`), geplante Einheit mit Schritten, Selbstcheck (Schlafgefühl, Beine, Motivation je 1–5, Freitext),
-  Optionen als Karten, Chat.
+- **Inhalt:** geplante Einheit mit Schritten, Selbstcheck (Schlafgefühl, Beine, Motivation je 1–5, Freitext),
+  Optionen als Karten, Chat. Die Tageswerte (`DayValues`) zeigt die Seite nicht, sie gehen nur an Claude.
 - **Datenmodell** (`TrainingDay.cs`, `DayStore`): `TrainingDay` (Selbstcheck und aktuelle Vorschläge je Tag) und `DayOverride` (Auswahl:
   Datum, geplante Einheit, gewählte Option samt Begründung). Eine Auswahl ändert den Plan nicht und gilt nicht für einen neuen Plan.
 - **Tool** `propose_day_options` (`DayProposal`): 2 bis 3 Optionen. Das einzige Tool im Gespräch zum Tag, den Plan kann Claude dort nicht ändern.
