@@ -1,80 +1,23 @@
-using System.Reflection;
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using Microsoft.Extensions.Configuration.UserSecrets;
-
 namespace GarminDashboard.Services;
 
 /// <summary>
-/// Verwaltet die API-Keys in den dotnet user-secrets, also außerhalb des
-/// Projektordners. Ein Key wird weder geloggt noch an den Browser zurückgegeben.
+/// Verwaltet die API-Keys außerhalb des Projektordners.
+/// Ein Key wird weder geloggt noch an den Browser zurückgegeben.
 /// </summary>
-public class ApiKeyStore(string path)
+public abstract class ApiKeyStore
 {
     public const string GarminKey = "Garmin:ApiKey";
-    private const string ClaudeKey = "Anthropic:ApiKey";
-    private readonly Lock _lock = new();
+    protected const string ClaudeKey = "Anthropic:ApiKey";
 
-    public static string DefaultPath => PathHelper.GetSecretsPathFromSecretsId(
-        typeof(ApiKeyStore).Assembly.GetCustomAttribute<UserSecretsIdAttribute>()!.UserSecretsId);
+    /// <summary>Wo die Keys liegen, für Hinweise in der Oberfläche.</summary>
+    public abstract string Place { get; }
 
-    public string? Read(string name = ClaudeKey)
-    {
-        lock (_lock)
-        {
-            return Load()[name]?.GetValue<string>();
-        }
-    }
+    public abstract string? Read(string name = ClaudeKey);
 
-    public void Save(string key)
-    {
-        lock (_lock)
-        {
-            var secrets = Load();
-            secrets[ClaudeKey] = key;
-            Write(secrets);
-        }
-    }
+    /// <summary>Speichert den Claude-Key.</summary>
+    /// <exception cref="IOException">Der Key ließ sich nicht speichern.</exception>
+    public abstract void Save(string key);
 
-    public void Delete()
-    {
-        lock (_lock)
-        {
-            var secrets = Load();
-            if (secrets.Remove(ClaudeKey))
-            {
-                Write(secrets);
-            }
-        }
-    }
-
-    private JsonObject Load()
-    {
-        if (!File.Exists(path))
-        {
-            return [];
-        }
-        var options = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
-        return JsonNode.Parse(File.ReadAllText(path), documentOptions: options) as JsonObject ?? [];
-    }
-
-    private void Write(JsonObject secrets)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-
-        // Erst vollständig in eine Datei schreiben, die nur der eigene Benutzer
-        // lesen darf, dann ersetzen. So geht bei einem Abbruch nichts verloren.
-        var temp = path + ".tmp";
-        File.Delete(temp);
-        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows())
-        {
-            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        }
-        using (var writer = new StreamWriter(temp, options))
-        {
-            writer.Write(secrets.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-        }
-        File.Move(temp, path, overwrite: true);
-    }
+    /// <summary>Entfernt den Claude-Key.</summary>
+    public abstract void Delete();
 }

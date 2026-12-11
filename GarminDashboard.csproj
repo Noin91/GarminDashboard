@@ -5,8 +5,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
-    <!-- Das Testprojekt liegt im Unterordner und gehört nicht zur App. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);GarminDashboard.Tests/**</DefaultItemExcludes>
+    <!-- Das Testprojekt gehört nicht zur App. data/ enthält persönliche JSON-Dateien,
+         die sonst als Inhalt mit veröffentlicht würden. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);GarminDashboard.Tests/**;data/**;scripts/**</DefaultItemExcludes>
     <UserSecretsId>d933f772-8c42-41a4-9df7-61fbedd09ce3</UserSecretsId>
   </PropertyGroup>
 

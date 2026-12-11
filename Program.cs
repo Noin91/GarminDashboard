@@ -20,8 +20,10 @@ builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, p
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
+// In der Entwicklung der Projektordner, installiert der übliche Ort für App-Daten.
 var dataFolder = Path.Combine(
-    builder.Environment.ContentRootPath, builder.Configuration["Database:Folder"] ?? "data");
+    builder.Environment.ContentRootPath, builder.Configuration["Database:Folder"] ?? Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "GarminDashboard"));
 var connection = new SqliteConnectionStringBuilder
 {
     DataSource = Path.Combine(dataFolder, "garmin.db")
@@ -48,7 +50,10 @@ builder.Services.AddSingleton<SeasonStore>();
 builder.Services.AddSingleton<PlanStore>();
 builder.Services.AddSingleton<DayStore>();
 builder.Services.AddSingleton<TrainingPlanner>();
-builder.Services.AddSingleton(new ApiKeyStore(ApiKeyStore.DefaultPath));
+// Installiert aus dem Schlüsselbund: Der schützt die Keys verschlüsselt, user-secrets liegen im Klartext.
+builder.Services.AddSingleton<ApiKeyStore>(builder.Environment.IsDevelopment() || !OperatingSystem.IsMacOS()
+    ? new UserSecretsKeyStore(UserSecretsKeyStore.DefaultPath)
+    : new KeychainKeyStore());
 builder.Services.AddSingleton<ClaudeService>();
 builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<CoachChat>(
     services, Path.Combine(builder.Environment.ContentRootPath, "Prompts", "coach.md")));
@@ -110,6 +115,14 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.UseAntiforgery();
 
 app.MapStaticAssets();
+// Für das App-Bundle und die Skripte: Läuft der Dienst, und ist die Datenbank erreichbar?
+app.MapGet("/health", async (IDbContextFactory<GarminDbContext> contexts) =>
+{
+    await using var db = await contexts.CreateDbContextAsync();
+    return await db.Database.CanConnectAsync()
+        ? Results.Text("GarminDashboard ok")
+        : Results.Text("GarminDashboard: Datenbank nicht erreichbar", statusCode: StatusCodes.Status503ServiceUnavailable);
+});
 // Alte Adresse, etwa aus Lesezeichen.
 app.MapGet("/trainingsplanung", () => Results.Redirect("/trainingsplan"));
 app.MapGet("/saison/export", async (SeasonStore seasons) => await seasons.LoadAsync() is { } season

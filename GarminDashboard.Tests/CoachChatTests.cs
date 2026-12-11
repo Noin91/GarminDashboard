@@ -249,7 +249,7 @@ public sealed class CoachChatTests : IDisposable
         """{"type":"message_start","message":{"usage":{"input_tokens":100,"output_tokens":1,"cache_read_input_tokens":900,"cache_creation_input_tokens":50}}}""";
 
     /// <summary>Ersetzt die Claude API, es geht keine Anfrage nach außen.</summary>
-    private class FakeClaude(CoachStore store) : ClaudeService(new ApiKeyStore("/nicht/vorhanden"), store,
+    private class FakeClaude(CoachStore store) : ClaudeService(new UserSecretsKeyStore("/nicht/vorhanden"), store,
         new AnthropicOptions { PlanningModel = "plan", ChatModel = "chat", Prices = { ["plan"] = new(), ["chat"] = new() } })
     {
         public Queue<string[]> Answers { get; } = new();

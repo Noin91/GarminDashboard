@@ -31,6 +31,7 @@ GarminDashboard/
     SyncService.cs          holt Daten und speichert sie in SQLite
     ClaudeExportService.cs  baut die Markdown-Zusammenfassung
   Persistence/              DbContext, GarminStore, CoachStore, SeasonStore, PlanStore, DayStore, Migrations (nicht `Data/`: macOS und Git verwechseln es mit `data/`)
+  scripts/                  install, update, uninstall, set-keychain-secrets, app/ (App-Bundle und Icon)
   wwwroot/
     app.css                 Farben als CSS-Variablen
     lib/tabler-icons/       Icons lokal, kein CDN
@@ -48,7 +49,8 @@ GarminDashboard/
 - Fehler wie 401, 429 und Netzwerkfehler sauber behandeln und verständlich in der UI anzeigen.
 
 ## Security-Regeln (wichtig)
-- Der API-Key liegt nur in `dotnet user-secrets` unter dem Schlüssel `Garmin:ApiKey`.
+- Der API-Key liegt in der Entwicklung nur in `dotnet user-secrets` unter dem Schlüssel `Garmin:ApiKey`,
+  in der installierten Version nur im macOS-Schlüsselbund (Dienst `GarminDashboard`, gleiches Konto).
   Niemals in `appsettings*.json`, Code, Logs, Commits, Screenshots oder im Chat.
 - Das Access Token nur im Arbeitsspeicher halten, nicht auf die Platte schreiben und nicht loggen.
 - Keine echten Gesundheitsdaten ins Repo. `data/`, `*.db`, `*.db-*` und Exporte stehen in `.gitignore`.
@@ -258,7 +260,7 @@ Seite `/tag/{JJJJ-MM-TT}`, ohne Datum heute, mit Pfeilen zum vorherigen und näc
   Auswählbar sind nur Modelle mit Preis. Modellnamen und Preise nie im Code.
   Die API wird nach Tokens abgerechnet, getrennt vom claude.ai-Abo.
 - **Verbrauch:** Input, Output und Cache pro Aufruf in SQLite, in den Einstellungen als Monatssumme mit geschätzten Kosten.
-- **Secret:** Anthropic-API-Key nur in `dotnet user-secrets` unter `Anthropic:ApiKey`. Gleiche Regeln wie beim Garmin-Key.
+- **Secret:** Anthropic-API-Key nur in `dotnet user-secrets` oder im Schlüsselbund unter `Anthropic:ApiKey`. Gleiche Regeln wie beim Garmin-Key.
 - **Kontext:** `TrainingContextBuilder` baut ein kompaktes JSON aus Profil, Saisonplan, letzten 14 Nächten, Aktivitäten der letzten
   14 Tage, eigener Bereitschaftseinschätzung, Umfang der letzten 12 Wochen und aktivem Trainingsplan.
   Für einen Trainingstag (`BuildDay`) stattdessen: Tageswerte, Selbstcheck, geplante Einheit, Optionen, restliche Woche, Regeln und nächste Events. Nur vorhandene Werte, keine Aktivitätsnamen.
@@ -269,6 +271,27 @@ Seite `/tag/{JJJJ-MM-TT}`, ohne Datum heute, mit Pfeilen zum vorherigen und näc
   Denkblöcke nur innerhalb einer Anfragekette mitschicken, nie speichern: Sie sind an den unveränderten Kontext gebunden.
 - **Fehler** (fehlender Key, 401, 429, Netzwerk) verständlich anzeigen, nie Inhalte loggen.
 - Datenschutz-Hinweis auf „Trainingstag“, im Tab „Plan“ und in den Einstellungen: Nachrichten, Selbstcheck samt Freitext, Profil, Saisonplan, Werte und Trainingspläne gehen an die Claude API von Anthropic.
+
+## Installierte Version
+Läuft als LaunchAgent `de.dennis.garmindashboard` in `Production`, getrennt von der Entwicklung.
+
+| | Entwicklung | Installiert |
+|---|---|---|
+| Adresse | `127.0.0.1:5044` | `127.0.0.1:5080` (`appsettings.Production.json`) |
+| Daten | `data/` (`appsettings.Development.json`) | `~/Library/Application Support/GarminDashboard` |
+| Keys | `UserSecretsKeyStore` | `KeychainKeyStore` (über `/usr/bin/security`) |
+| Protokolle | Terminal | `~/Library/Logs/GarminDashboard/app.log` |
+
+- **Skripte** in `scripts/`, lauffähig mit der bash 3.2 von macOS, gemeinsame Teile in `common.sh`:
+  `install.sh` (auch wiederholbar), `update.sh` (sichert vorher die Datenbank), `uninstall.sh` (löscht nie Daten oder Keys),
+  `set-keychain-secrets.sh`. Neue Versionen werden erst fertig gebaut, dann getauscht.
+- **Erste Übernahme** von Datenbank und Saisonplan macht `install.sh`, nicht die App: Der Hintergrunddienst darf unter macOS
+  nicht ohne Weiteres auf „Dokumente“ zugreifen. Vorhandene Dateien nie überschreiben.
+- **Keys nie als Prozessargument** übergeben (in der Prozessliste sichtbar), sondern über stdin an `security -i`.
+- **`/health`** antwortet mit „GarminDashboard ok“. Skripte und App-Bundle prüfen genau diesen Text.
+- **App-Bundle:** `scripts/app/GarminDashboard.applescript`. Das Icon `icon.icns` entsteht aus `icon.swift`.
+- `data/` ist in der `.csproj` ausgeschlossen, sonst würden persönliche JSON-Dateien mit veröffentlicht.
+- Den Dienst nur auf meinen Wunsch installieren, aktualisieren oder entfernen.
 
 ## Arbeitsweise
 - Nach jeder Änderung `dotnet build` ausführen und Fehler selbst beheben, bevor du fertig meldest.

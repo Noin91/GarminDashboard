@@ -12,11 +12,11 @@ public sealed class ApiKeyStoreTests : IDisposable
     [Fact]
     public void Key_speichern_lesen_und_entfernen()
     {
-        var store = new ApiKeyStore(FilePath);
+        var store = new UserSecretsKeyStore(FilePath);
         Assert.Null(store.Read());
 
         store.Save("testwert");
-        Assert.Equal("testwert", new ApiKeyStore(FilePath).Read());
+        Assert.Equal("testwert", new UserSecretsKeyStore(FilePath).Read());
 
         store.Delete();
         Assert.Null(store.Read());
@@ -27,7 +27,7 @@ public sealed class ApiKeyStoreTests : IDisposable
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
         File.WriteAllText(FilePath, """{ "Garmin:ApiKey": "bleibt" }""");
-        var store = new ApiKeyStore(FilePath);
+        var store = new UserSecretsKeyStore(FilePath);
 
         store.Save("testwert");
         store.Delete();
@@ -42,7 +42,7 @@ public sealed class ApiKeyStoreTests : IDisposable
         {
             return;
         }
-        new ApiKeyStore(FilePath).Save("testwert");
+        new UserSecretsKeyStore(FilePath).Save("testwert");
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(FilePath));
     }
 
