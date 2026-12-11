@@ -1,0 +1,96 @@
+@using System.Globalization
+
+@* HFV und Schlaf haben verschiedene Einheiten. Statt zweier y-Achsen in einem
+   Bild stehen sie übereinander und teilen sich die Wochentage als Achse. *@
+<svg class="chart" viewBox="0 0 420 260" role="img" aria-label="@Description">
+    <text x="0" y="12" class="chart-title">HFV in ms</text>
+    @foreach (var segment in _segments)
+    {
+        <polyline class="chart-line" points="@segment" />
+    }
+    @foreach (var c in _columns)
+    {
+        <g>
+            <title>@c.Tooltip</title>
+            <rect class="chart-hit" x="@N(c.X - Step / 2)" y="0" width="@N(Step)" height="260" />
+            @if (c.HrvY is { } y)
+            {
+                <g>
+                    <circle class="chart-dot" cx="@N(c.X)" cy="@N(y)" r="4" />
+                    <text x="@N(c.X)" y="@N(y - 10)" class="chart-value">@c.Night.Hrv</text>
+                </g>
+            }
+            @if (c.Bar is { } bar)
+            {
+                <g>
+                    <path class="chart-bar" d="@bar" />
+                    <text x="@N(c.X)" y="@N(c.BarTop - 6)" class="chart-value">@c.Sleep</text>
+                </g>
+            }
+            <text x="@N(c.X)" y="254" class="chart-axis">@c.Night.Date.ToString("ddd")</text>
+        </g>
+    }
+    <text x="0" y="116" class="chart-title">Schlaf in Stunden</text>
+    <line class="chart-base" x1="0" y1="236" x2="420" y2="236" />
+</svg>
+
+@code {
+    private const double Step = 60;
+    private const double Baseline = 236;
+
+    private record Column(Night Night, double X, double? HrvY, double BarTop, string? Bar, string? Sleep, string Tooltip);
+
+    private List<Column> _columns = [];
+    private List<string> _segments = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<Night> Nights { get; set; } = [];
+
+    private string Description =>
+        "Letzte Nächte. " + string.Join("; ", _columns.Select(c => c.Tooltip));
+
+    protected override void OnParametersSet()
+    {
+        var hrv = Nights.Where(n => n.Hrv is not null).Select(n => n.Hrv!.Value).DefaultIfEmpty().ToList();
+        double min = hrv.Min(), range = Math.Max(hrv.Max() - min, 1);
+        var maxHours = Math.Max(8, Nights.Max(n => n.Duration?.TotalHours) ?? 0);
+
+        _columns = Nights.Select((n, i) =>
+        {
+            var x = Step / 2 + i * Step;
+            double? hrvY = n.Hrv is { } h ? 92 - (h - min) / range * 50 : null;
+            var top = Baseline - (n.Duration?.TotalHours ?? 0) / maxHours * 90;
+            var bar = n.Duration is { TotalMinutes: > 0 }
+                ? $"M{N(x - 12)} {N(Baseline)}V{N(top + 4)}q0 -4 4 -4h16q4 0 4 4V{N(Baseline)}Z"
+                : null;
+            var tooltip = $"{n.Date:ddd dd.MM.}: Schlaf {(n.Duration is { } d ? Format.Duration(d) : "nicht verfügbar")}, " +
+                          $"HFV {(n.Hrv is { } v ? $"{v} ms" : "nicht verfügbar")}";
+            return new Column(n, x, hrvY, top, bar, n.Duration?.TotalHours.ToString("0.0"), tooltip);
+        }).ToList();
+
+        // Fehlt ein Messwert, wird die Linie unterbrochen statt ihn zu überbrücken.
+        _segments = [];
+        var current = new List<string>();
+        foreach (var c in _columns)
+        {
+            if (c.HrvY is { } y)
+            {
+                current.Add($"{N(c.X)},{N(y)}");
+                continue;
+            }
+            Flush();
+        }
+        Flush();
+
+        void Flush()
+        {
+            if (current.Count > 1)
+            {
+                _segments.Add(string.Join(' ', current));
+            }
+            current.Clear();
+        }
+    }
+
+    // SVG verlangt einen Punkt als Dezimaltrenner.
+    private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

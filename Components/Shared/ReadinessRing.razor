@@ -1,0 +1,16 @@
+<svg class="ring rating-@Rating.ToString().ToLowerInvariant()" viewBox="0 0 120 120" width="120" height="120"
+     role="img" aria-label="Trainingsbereitschaft: @(Value?.ToString() ?? "nicht verfügbar")">
+    <circle class="ring-track" cx="60" cy="60" r="52" />
+    @if (Value is > 0)
+    {
+        <circle class="ring-value" cx="60" cy="60" r="52" pathLength="100"
+                stroke-dasharray="@Value 100" transform="rotate(-90 60 60)" />
+    }
+    <text x="60" y="62" class="ring-number">@(Value?.ToString() ?? "–")</text>
+    <text x="60" y="82" class="ring-label">Bereitschaft</text>
+</svg>
+
+@code {
+    [Parameter] public int? Value { get; set; }
+    [Parameter, EditorRequired] public Rating Rating { get; set; }
+}

@@ -1,0 +1,17 @@
+# Build
+bin/
+obj/
+# IDE / Betriebssystem
+.vs/
+.DS_Store
+*.user
+.claude/settings.local.json
+# Persönliche Gesundheitsdaten
+data/
+*.db
+*.db-*
+export/
+exports/
+# Secrets (gehören in dotnet user-secrets)
+.env
+secrets.json

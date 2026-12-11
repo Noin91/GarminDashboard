@@ -1,0 +1,40 @@
+<section class="card">
+    <h2>Letzte Einheit</h2>
+    @if (Activity is null)
+    {
+        <p class="muted">Noch keine Einheit vorhanden.</p>
+    }
+    else
+    {
+        <div class="activity-name">
+            <Icon Name="@Format.SportIcon(Activity.Sport)" Size="28" />
+            <div>
+                <p>@Activity.Name</p>
+                <p class="muted">@Format.SportName(Activity.Sport) · @Activity.Start.ToString("dddd, HH:mm") Uhr</p>
+            </div>
+        </div>
+        <dl class="facts">
+            <dt><Icon Name="clock" Size="18" /> Dauer</dt>
+            <dd>@Format.Duration(Activity.Duration)</dd>
+            @if (Activity.AveragePower is { } power)
+            {
+                <dt><Icon Name="bolt" Size="18" /> Ø Leistung</dt>
+                <dd>@power W</dd>
+            }
+            @if (Activity.NormalizedPower is { } np)
+            {
+                <dt><Icon Name="bolt" Size="18" /> NP</dt>
+                <dd>@np W</dd>
+            }
+            @if (Activity.AverageHeartRate is { } pulse)
+            {
+                <dt><Icon Name="heartbeat" Size="18" /> Ø Puls</dt>
+                <dd>@pulse</dd>
+            }
+        </dl>
+    }
+</section>
+
+@code {
+    [Parameter] public TrainingActivity? Activity { get; set; }
+}

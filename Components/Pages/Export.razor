@@ -1,0 +1,23 @@
+@page "/export"
+@inject SyncService Sync
+
+<PageTitle>Export</PageTitle>
+
+<h1>Export</h1>
+
+@if (Sync.Snapshot is { } data)
+{
+    <CopyExportButton Data="data" ShowPreview="true" />
+}
+else
+{
+    <EmptyState IconName="copy" Title="Noch keine Daten">
+        <p>Nach der Synchronisation entsteht hier die Zusammenfassung für Claude.</p>
+        <SyncButton OnSynced="Refresh" />
+    </EmptyState>
+}
+
+@code {
+    // Leerer Handler: Nach dem Ereignis zeichnet Blazor die Seite neu.
+    private static void Refresh() { }
+}

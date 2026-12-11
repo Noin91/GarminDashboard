@@ -1,0 +1,13 @@
+<span class="badge rating-@Rating.ToString().ToLowerInvariant()">@Label</span>
+
+@code {
+    [Parameter, EditorRequired] public Rating Rating { get; set; }
+
+    private string Label => Rating switch
+    {
+        Rating.Good => "Gut",
+        Rating.Medium => "Mittel",
+        Rating.Bad => "Schlecht",
+        _ => "Unbekannt"
+    };
+}

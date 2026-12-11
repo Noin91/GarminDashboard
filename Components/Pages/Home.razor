@@ -1,0 +1,106 @@
+@page "/"
+@inject IConfiguration Configuration
+@inject SyncService Sync
+@inject RecommendationService Recommendations
+
+<PageTitle>Heute</PageTitle>
+
+<header class="page-header">
+    <div>
+        <p class="muted">
+            @_now.ToString("dddd, d. MMMM yyyy")
+            @if (Sync.Snapshot is { } s)
+            {
+                <span>&nbsp;· Daten von @s.FetchedAt.ToString("HH:mm")</span>
+                @if (s.IsSampleData)
+                {
+                    <span>&nbsp;· Beispieldaten</span>
+                }
+            }
+        </p>
+        <h1>@Greeting</h1>
+    </div>
+    @if (Sync.Snapshot is not null)
+    {
+        <SyncButton OnSynced="Refresh" />
+    }
+</header>
+
+@if (Sync.Snapshot is not { } data)
+{
+    <EmptyState IconName="calendar" Title="Noch keine Daten">
+        <p>Hole deine Werte von Garmin, dann geht es los.</p>
+        <SyncButton OnSynced="Refresh" />
+    </EmptyState>
+}
+else
+{
+    var night = data.LastNight;
+    var tip = Recommendations.Get(data.TrainingReadiness, night?.Hrv, data.HrvAverage, night?.Duration);
+
+    <div class="stack">
+        <section class="card recommendation">
+            <ReadinessRing Value="data.TrainingReadiness" Rating="tip.Rating" />
+            <div>
+                <StatusBadge Rating="tip.Rating" />
+                <h2>@tip.Title</h2>
+                <p class="muted">@tip.Reason</p>
+            </div>
+        </section>
+
+        <div class="metrics">
+            <MetricCard IconName="moon" Title="Schlaf"
+                        Value="@(night?.Duration is { } d ? Format.Duration(d) : "–")">
+                <p>@(night?.FellAsleep?.ToString("HH:mm") ?? "–") bis @(night?.WokeUp?.ToString("HH:mm") ?? "–") Uhr</p>
+                <p>Score @Text(night?.SleepScore)</p>
+            </MetricCard>
+            <MetricCard IconName="heart-rate-monitor" Title="HFV Nacht" Value="@Text(night?.Hrv, " ms")">
+                <p>7-Tage-Schnitt @(data.HrvAverage is { } avg ? $"{avg:0} ms" : "–")</p>
+            </MetricCard>
+            <MetricCard IconName="battery-charging" Title="Body Battery" Value="@Text(night?.BodyBatteryMorning)">
+                <p>Über Nacht geladen: @Text(night?.BodyBatteryCharged)</p>
+            </MetricCard>
+        </div>
+
+        <div class="columns">
+            <section class="card">
+                <h2>Letzte 7 Nächte</h2>
+                @if (data.LastSevenNights.Count > 0)
+                {
+                    <NightsChart Nights="data.LastSevenNights" />
+                }
+                else
+                {
+                    <p class="muted">Noch keine Nächte vorhanden.</p>
+                }
+            </section>
+            <ActivityCard Activity="data.LastActivity" />
+        </div>
+
+        <CopyExportButton Data="data" />
+    </div>
+}
+
+@code {
+    private readonly DateTime _now = DateTime.Now;
+
+    // Leerer Handler: Nach dem Ereignis zeichnet Blazor die Seite neu.
+    private static void Refresh() { }
+
+    private static string Text(int? value, string unit = "") => value is { } v ? $"{v}{unit}" : "–";
+
+    private string Greeting
+    {
+        get
+        {
+            var greeting = _now.Hour switch
+            {
+                < 11 => "Guten Morgen",
+                < 18 => "Guten Tag",
+                _ => "Guten Abend"
+            };
+            var name = Configuration["Dashboard:UserName"];
+            return string.IsNullOrWhiteSpace(name) ? greeting : $"{greeting}, {name}";
+        }
+    }
+}

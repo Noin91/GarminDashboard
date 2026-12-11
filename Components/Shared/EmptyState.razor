@@ -1,0 +1,11 @@
+<section class="card empty-state">
+    <Icon Name="@IconName" Size="32" />
+    <h2>@Title</h2>
+    <div>@ChildContent</div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string IconName { get; set; } = "";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,15 @@
+@inject ClaudeExportService Export
+
+<div class="copy-export">
+    <button type="button" class="primary" data-copy-from="claude-export">
+        <Icon Name="copy" /> Für Claude exportieren
+    </button>
+    @* Den Text setzt clipboard.js. *@
+    <span role="status" class="copy-status"></span>
+    <pre id="claude-export" class="card" hidden="@(!ShowPreview)">@Export.Build(Data)</pre>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public GarminSnapshot Data { get; set; } = default!;
+    [Parameter] public bool ShowPreview { get; set; }
+}

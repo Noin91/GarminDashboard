@@ -1,0 +1,9 @@
+# Standardregeln von gitleaks, ergänzt um das Garmin-Schlüsselformat im Header.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "garmin-api-key"
+description = "Garmin Personal API Key"
+regex = '''(?i)(?:Garmin:ApiKey|Garmin__ApiKey|Authorization:\s*ApiKey)["'\s:=]+([A-Za-z0-9_\-\.]{16,})'''
+secretGroup = 1

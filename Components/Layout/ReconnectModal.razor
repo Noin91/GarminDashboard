@@ -1,0 +1,27 @@
+<script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
+
+<dialog id="components-reconnect-modal" data-nosnippet>
+    <div class="components-reconnect-container">
+        <p class="components-reconnect-first-attempt-visible">
+            Verbindung wird wiederhergestellt …
+        </p>
+        <p class="components-reconnect-repeated-attempt-visible">
+            Nicht erreichbar. Neuer Versuch in <span id="components-seconds-to-next-attempt"></span> Sekunden.
+        </p>
+        <p class="components-reconnect-failed-visible">
+            Keine Verbindung. Läuft die App noch?
+        </p>
+        <button id="components-reconnect-button" class="components-reconnect-failed-visible">
+            Erneut versuchen
+        </button>
+        <p class="components-pause-visible">
+            Die Sitzung wurde pausiert.
+        </p>
+        <p class="components-resume-failed-visible">
+            Die Sitzung ließ sich nicht fortsetzen. Bitte Seite neu laden.
+        </p>
+        <button id="components-resume-button" class="components-pause-visible components-resume-failed-visible">
+            Fortsetzen
+        </button>
+    </div>
+</dialog>

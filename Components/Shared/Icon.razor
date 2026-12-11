@@ -1,0 +1,31 @@
+@using System.Collections.Concurrent
+@using System.Text.RegularExpressions
+@inject IWebHostEnvironment Environment
+
+@* Tabler Icon als Inline-SVG. "currentColor" übernimmt die Farbe des Elternelements. *@
+<svg xmlns="http://www.w3.org/2000/svg" width="@Size" height="@Size" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+     aria-hidden="true">@_content</svg>
+
+@code {
+    private static readonly ConcurrentDictionary<string, MarkupString> Cache = new();
+    private MarkupString _content;
+
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public int Size { get; set; } = 20;
+
+    protected override void OnParametersSet() => _content = Cache.GetOrAdd(Name, Load);
+
+    private MarkupString Load(string name)
+    {
+        var file = Environment.WebRootFileProvider.GetFileInfo($"lib/tabler-icons/{name}.svg");
+        if (!file.Exists)
+        {
+            throw new InvalidOperationException($"Icon '{name}' fehlt in wwwroot/lib/tabler-icons.");
+        }
+
+        using var reader = new StreamReader(file.CreateReadStream());
+        var match = Regex.Match(reader.ReadToEnd(), "<svg[^>]*>(.*)</svg>", RegexOptions.Singleline);
+        return new MarkupString(match.Groups[1].Value.Trim());
+    }
+}
