@@ -1,0 +1,19 @@
+@inject CoachChat Chat
+@inject ClaudeService Claude
+
+@if (Session.Steps.Count > 0)
+{
+    <WorkoutSteps Steps="Session.Steps" />
+}
+else if (Claude.HasKey && Session.NeedsDetails && Session.CanChange(DateOnly.FromDateTime(DateTime.Now)))
+{
+    <div class="button-row">
+        <button type="button" disabled="@Chat.IsBusy" @onclick="() => Chat.CreateDetailsAsync(Session)">
+            @(Chat.IsBusy ? "Claude arbeitet …" : "Schritte erzeugen")
+        </button>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public PlanSession Session { get; set; } = default!;
+}

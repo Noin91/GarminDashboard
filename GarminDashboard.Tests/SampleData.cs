@@ -1,20 +1,22 @@
-namespace GarminDashboard.Services;
+using GarminDashboard.Services;
 
-/// <summary>Erfundene Beispieldaten für die Entwicklung ohne API-Key.</summary>
-public class MockGarminClient : IGarminClient
+namespace GarminDashboard.Tests;
+
+/// <summary>Erfundene Werte, nur für Tests.</summary>
+internal static class SampleData
 {
     private static readonly (int SleepMinutes, int Hrv)[] History =
         [(431, 52), (398, 49), (455, 55), (372, 47), (440, 53), (467, 57), (452, 56)];
 
-    public Task<GarminSnapshot> GetSnapshotAsync(CancellationToken cancellationToken = default)
+    public static GarminSnapshot Create()
     {
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = new DateOnly(2026, 1, 20);
         var nights = History
             .Select((h, i) => CreateNight(today.AddDays(i - History.Length + 1), h.SleepMinutes, h.Hrv))
             .ToList();
 
         var endurance = new TrainingActivity(
-            $"mock-endurance-{today.AddDays(-1):yyyy-MM-dd}",
+            $"test-endurance-{today.AddDays(-1):yyyy-MM-dd}",
             today.AddDays(-1).ToDateTime(new TimeOnly(16, 30)), Sport.Cycling, "Grundlage GA1",
             new TimeSpan(1, 48, 0))
         {
@@ -25,7 +27,7 @@ public class MockGarminClient : IGarminClient
             Cadence = 86
         };
         var threshold = new TrainingActivity(
-            $"mock-threshold-{today.AddDays(-5):yyyy-MM-dd}",
+            $"test-threshold-{today.AddDays(-5):yyyy-MM-dd}",
             today.AddDays(-5).ToDateTime(new TimeOnly(17, 45)), Sport.Cycling, "Schwelle 3 × 10 min",
             new TimeSpan(1, 14, 0))
         {
@@ -42,7 +44,7 @@ public class MockGarminClient : IGarminClient
             ]
         };
         var strength = new TrainingActivity(
-            $"mock-strength-{today.AddDays(-3):yyyy-MM-dd}",
+            $"test-strength-{today.AddDays(-3):yyyy-MM-dd}",
             today.AddDays(-3).ToDateTime(new TimeOnly(18, 10)), Sport.Strength, "Ganzkörper",
             TimeSpan.FromMinutes(52))
         {
@@ -50,7 +52,7 @@ public class MockGarminClient : IGarminClient
             MaxHeartRate = 141
         };
 
-        return Task.FromResult(new GarminSnapshot(DateTime.Now, true, nights, [threshold, strength, endurance]));
+        return new GarminSnapshot(today.ToDateTime(new TimeOnly(6, 24)), nights, [threshold, strength, endurance]);
     }
 
     private static Night CreateNight(DateOnly date, int sleepMinutes, int hrv)
@@ -71,11 +73,15 @@ public class MockGarminClient : IGarminClient
             RestlessMoments = 24,
             SleepScore = sleepMinutes / 6 + 8,
             Stress = 16,
+            DayStress = 31,
             Hrv = hrv,
             HrvStatus = "Ausgeglichen",
             BodyBatteryMorning = 84,
+            BodyBatteryCurrent = 78,
             BodyBatteryCharged = 61,
-            TrainingReadiness = 68
+            BodyBatteryDrained = 6,
+            ActiveCalories = 540,
+            RestingCalories = 1105
         };
     }
 }

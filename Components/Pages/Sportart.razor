@@ -1,0 +1,87 @@
+@page "/training/{Slug}"
+@inject SyncService Sync
+
+<PageTitle>@Title</PageTitle>
+
+<TrainingTabs />
+
+<p><a href="training">‹ Alle Sportarten</a></p>
+<h1>@Title</h1>
+
+@if (_activities.Count == 0)
+{
+    <p class="muted">Keine Trainings gefunden.</p>
+}
+else
+{
+    <p class="muted page-note">
+        @_activities.Count @(_activities.Count == 1 ? "Training" : "Trainings"),
+        insgesamt @Format.Duration(_activities.Aggregate(TimeSpan.Zero, (sum, a) => sum + a.Duration))@(TotalDistance > 0 ? $" und {TotalDistance / 1000.0:N0} km" : "")
+    </p>
+    <div class="card table-scroll" tabindex="0" role="region" aria-label="Trainings">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Datum</th>
+                    <th scope="col">Training</th>
+                    <th scope="col" class="num">Dauer</th>
+                    @foreach (var column in _columns)
+                    {
+                        <th scope="col" class="num">@column.Title</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var a in _activities)
+                {
+                    <tr @key="a.Id">
+                        <td>@a.Start.ToString("ddd, dd.MM.yyyy")</td>
+                        <td class="name">@a.Name</td>
+                        <td class="num">@Format.Duration(a.Duration)</td>
+                        @foreach (var column in _columns)
+                        {
+                            <td class="num">@(column.Value(a) ?? "–")</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private record Column(string Title, Func<TrainingActivity, string?> Value);
+
+    private static readonly Column[] AllColumns =
+    [
+        new("Distanz", a => a.Distance is { } meters ? $"{meters / 1000.0:N1} km" : null),
+        new("Kalorien", a => Number(a.Calories, " kcal")),
+        new("Ø Leistung", a => Number(a.AveragePower, " W")),
+        new("NP", a => Number(a.NormalizedPower, " W")),
+        new("Ø Puls", a => Number(a.AverageHeartRate)),
+        new("Max. Puls", a => Number(a.MaxHeartRate)),
+        new("Trittfrequenz", a => Number(a.Cadence))
+    ];
+
+    private Sport? _sport;
+    private List<TrainingActivity> _activities = [];
+    private List<Column> _columns = [];
+
+    [Parameter] public string Slug { get; set; } = "";
+
+    private long TotalDistance => _activities.Sum(a => (long)(a.Distance ?? 0));
+
+    private static string? Number(int? value, string unit = "") => value is { } v ? $"{v:N0}{unit}" : null;
+
+    private string Title => _sport is { } sport ? Format.SportName(sport) : "Unbekannte Sportart";
+
+    protected override void OnParametersSet()
+    {
+        _sport = Enum.GetValues<Sport>().Cast<Sport?>()
+            .FirstOrDefault(s => string.Equals(s.ToString(), Slug, StringComparison.OrdinalIgnoreCase));
+        _activities = (Sync.Snapshot?.Activities ?? [])
+            .Where(a => a.Sport == _sport).OrderByDescending(a => a.Start).ToList();
+        // Nur Spalten zeigen, zu denen diese Sportart Werte hat.
+        _columns = AllColumns.Where(c => _activities.Any(a => c.Value(a) is not null)).ToList();
+    }
+}

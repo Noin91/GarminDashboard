@@ -1,0 +1,44 @@
+@inject TrainingPlanner Planner
+@inject DayStore Days
+@inject SyncService Sync
+
+<section class="card next-goal">
+    <span class="icon-tile"><Icon Name="@IconName" /></span>
+    <div>
+        <h2>Heutiges Training</h2>
+        @if (_selected is { } selected)
+        {
+            <p>@selected.Option.Title</p>
+            <p class="muted">@selected.Option.Details · gewählt, geplant war: @selected.Planned</p>
+        }
+        else if (Sessions.Count > 0)
+        {
+            @foreach (var session in Sessions)
+            {
+                <p>@session.Name</p>
+                <p class="muted">@Format.SessionDetails(session)@(session.Status == PlanSessionStatus.Planned ? "" : $" · {Format.SessionStatusName(session.Status)}")</p>
+            }
+        }
+        else
+        {
+            <p class="muted">@(Planner.Plan?.WeekOf(_today) is null ? "Für heute gibt es keinen Trainingsplan." : "Heute ist kein Training geplant.")</p>
+        }
+    </div>
+    <a href="tag">Zum Trainingstag</a>
+</section>
+
+@code {
+    private readonly DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
+    private DayOverride? _selected;
+
+    private IReadOnlyList<PlanSession> Sessions => Planner.Plan?.SessionsOn(_today) ?? [];
+
+    private string IconName =>
+        (_selected is { } selected ? selected.Option.Sport : Sessions.FirstOrDefault()?.Sport) is { } sport ? Format.SportIcon(sport) : "calendar";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Planner.MatchAsync(Sync.Snapshot);
+        _selected = await Days.LoadOverrideAsync(_today, Planner.Plan);
+    }
+}

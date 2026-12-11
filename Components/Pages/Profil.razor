@@ -1,0 +1,133 @@
+@page "/einstellungen/profil"
+@inject CoachStore Store
+@inject TrainingPlanner Planner
+
+<PageTitle>Trainingsprofil</PageTitle>
+
+<p><a href="einstellungen">‹ Einstellungen</a></p>
+<h1>Trainingsprofil</h1>
+<p class="muted page-note">Liegt nur lokal auf diesem Mac. Beim Planen und Chatten geht das Profil an die Claude API von Anthropic.</p>
+
+@if (_profile is { } profile)
+{
+    <form class="stack" @onsubmit="SaveAsync">
+        <section class="card">
+            <h2>Werte</h2>
+            <div class="fields">
+                <div>
+                    <label for="hfmax">HFmax (bpm)</label>
+                    <input id="hfmax" type="number" min="100" max="230" @bind="profile.MaxHeartRate" />
+                </div>
+                <div>
+                    <label for="ftp">FTP in Watt aus einem Test (optional)</label>
+                    <input id="ftp" type="number" min="50" max="600" @bind="profile.Ftp" />
+                </div>
+                <div>
+                    <label for="ftp-test">Datum des FTP-Tests</label>
+                    <input id="ftp-test" type="date" @bind="profile.FtpTestDate" />
+                </div>
+            </div>
+            <p class="muted">Wattziele gibt es nur mit FTP und Testdatum, sonst gelten Pulsbereiche aus der HFmax.</p>
+        </section>
+
+        <section class="card">
+            <h2>Sportarten</h2>
+            <div class="checks">
+                @foreach (var sport in Enum.GetValues<Sport>())
+                {
+                    <label>
+                        <input type="checkbox" checked="@profile.Sports.Contains(sport)" @onchange="e => Toggle(sport, e.Value is true)" />
+                        @Format.SportName(sport)
+                    </label>
+                }
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>Woche</h2>
+            <div class="week">
+                @for (var i = 0; i < 7; i++)
+                {
+                    var day = i;
+                    <div class="fields">
+                        <p>@Format.Weekdays[day]</p>
+                        <div>
+                            <label for="termin-@day">Feste Termine</label>
+                            <input id="termin-@day" type="text" maxlength="200" autocomplete="off" @bind="profile.Appointments[day]" />
+                        </div>
+                        <div>
+                            <label for="minuten-@day">Verfügbare Minuten</label>
+                            <input id="minuten-@day" type="number" min="0" max="1440" @bind="_minutes[day]" />
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="card">
+            <label for="freitext"><span class="field-title">Freitext</span></label>
+            <p class="muted">Vorlieben oder Einschränkungen. Ziele und Events stehen unter <a href="saison">Saison</a>.</p>
+            <textarea id="freitext" rows="4" maxlength="1000" @bind="profile.Notes"></textarea>
+        </section>
+
+        <div class="button-row">
+            <button type="submit">Speichern</button>
+            <span role="status" class="muted">@_status</span>
+        </div>
+    </form>
+    @if (_error is not null)
+    {
+        <p role="alert" class="error">@_error</p>
+    }
+}
+
+@code {
+    private Profile? _profile;
+    private int?[] _minutes = new int?[7];
+    private string? _status;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _profile = await Store.LoadProfileAsync();
+        _minutes = [.. _profile.Minutes];
+    }
+
+    private void Toggle(Sport sport, bool selected)
+    {
+        _profile!.Sports.Remove(sport);
+        if (selected)
+        {
+            _profile.Sports.Add(sport);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _status = _error = null;
+        _error = _profile! switch
+        {
+            { MaxHeartRate: < 100 or > 230 } => "Die HFmax muss zwischen 100 und 230 liegen.",
+            { Ftp: < 50 or > 600 } => "Die FTP muss zwischen 50 und 600 Watt liegen.",
+            { FtpTestDate: { } test } when test > DateOnly.FromDateTime(DateTime.Now) => "Der FTP-Test liegt in der Zukunft.",
+            _ when _minutes.Any(m => m is < 0 or > 1440) => "Die Minuten müssen zwischen 0 und 1440 liegen.",
+            _ => null
+        };
+        if (_error is not null)
+        {
+            return;
+        }
+
+        _profile!.Minutes = [.. _minutes];
+        try
+        {
+            await Store.SaveProfileAsync(_profile);
+            await Planner.UpdateTargetsAsync(_profile, DateOnly.FromDateTime(DateTime.Now));
+            _status = "Gespeichert.";
+        }
+        catch (Exception e) when (e is Microsoft.EntityFrameworkCore.DbUpdateException or System.Data.Common.DbException)
+        {
+            _error = "Das Profil ließ sich nicht speichern.";
+        }
+    }
+}

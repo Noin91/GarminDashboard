@@ -1,0 +1,31 @@
+<section class="card day-option @(Selected ? "selected" : null)">
+    <div class="card-header">
+        <h2>@Option.Title</h2>
+        @if (Selected)
+        {
+            <span class="badge priority-a">Ausgewählt</span>
+        }
+        else if (Option.AsPlanned)
+        {
+            <span class="badge rating-unknown">Wie geplant</span>
+        }
+    </div>
+    <p class="muted">@Option.Details</p>
+    <p>@Option.Reason</p>
+    @if (Option.Steps.Count > 0)
+    {
+        <WorkoutSteps Steps="Option.Steps" />
+    }
+    <p class="muted week-impact">Für die Woche: @Option.WeekImpact</p>
+    <div class="button-row">
+        @ChildContent
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public DayOption Option { get; set; } = default!;
+    [Parameter] public bool Selected { get; set; }
+
+    /// <summary>Buttons der Karte.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

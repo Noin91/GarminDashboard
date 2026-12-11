@@ -1,0 +1,67 @@
+<section class="card day-values">
+    <h2>Tageswerte</h2>
+    @if (Values.Night is { } night)
+    {
+        <dl class="facts plan-week-facts">
+            <dt>Bereitschaft (eigene Einschätzung)</dt>
+            <dd>@Text(Values.Readiness, " von 100")</dd>
+            <dt>Schlaf</dt>
+            <dd>@Time(night.Duration) · Score @Text(night.SleepScore)</dd>
+            <dt>Phasen</dt>
+            <dd>Tief @Time(night.Deep) · Leicht @Time(night.Light) · REM @Time(night.Rem) · Wach @Time(night.Awake)</dd>
+            <dt>HFV Nacht</dt>
+            <dd>@Text(night.Hrv, " ms")</dd>
+            <dt>7-Tage-Schnitt</dt>
+            <dd>@(Values.HrvAverage is { } average ? $"{average:0} ms{Difference(night.Hrv, average)}" : "–")</dd>
+            <dt>Baseline laut Garmin</dt>
+            <dd>@Baseline(night)</dd>
+            <dt>Body Battery morgens</dt>
+            <dd>@Text(night.BodyBatteryMorning)</dd>
+            <dt>Stress im Schlaf</dt>
+            <dd>@Text(night.Stress)</dd>
+            <dt>Stress am Tag</dt>
+            <dd>@Text(night.DayStress)</dd>
+        </dl>
+    }
+    else
+    {
+        <p class="muted">@(Date > _today ? "Für diesen Tag gibt es noch keine Werte." : "Für diesen Tag liegen keine Werte vor.")</p>
+    }
+
+    <h2>Einheiten der letzten 3 Tage</h2>
+    @if (Values.Recent.Count == 0)
+    {
+        <p class="muted">Keine Einheiten.</p>
+    }
+    else
+    {
+        <dl class="facts plan-week-facts">
+            @foreach (var activity in Values.Recent)
+            {
+                <dt><Icon Name="@Format.SportIcon(activity.Sport)" Size="18" /> @activity.Start.ToString("ddd dd.MM.") @Format.SportName(activity.Sport)</dt>
+                <dd>@Format.Duration(activity.Duration)@(activity.AverageHeartRate is { } hr ? $" · Ø {hr} bpm" : "")@(activity.TrainingStressScore is { } tss ? $" · TSS {tss:0}" : "")</dd>
+            }
+        </dl>
+    }
+</section>
+
+@code {
+    private readonly DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
+
+    [Parameter, EditorRequired] public DayValues Values { get; set; } = default!;
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
+
+    private static string Text(int? value, string unit = "") => value is { } v ? $"{v}{unit}" : "–";
+
+    private static string Time(TimeSpan? value) => value is { } v ? Format.Duration(v) : "–";
+
+    private static string Difference(int? hrv, double average) =>
+        hrv is { } value && average > 0 ? $" ({(value / average - 1) * 100:+0;−0;±0} %)" : "";
+
+    private static string Baseline(Night night) => (night.HrvNormalFrom, night.HrvNormalTo) switch
+    {
+        ({ } from, { } to) => $"{from}–{to} ms",
+        ({ } from, null) => $"ab {from} ms",
+        _ => "–"
+    } + (night.HrvStatus is { } status ? $" · {status}" : "");
+}

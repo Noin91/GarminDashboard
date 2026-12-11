@@ -1,66 +1,71 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using Anthropic;
 using Anthropic.Exceptions;
 using Anthropic.Models.Messages;
+using GarminDashboard.Persistence;
 
 namespace GarminDashboard.Services;
 
-public class ClaudeOptions
-{
-    public string Model { get; set; } = "claude-haiku-5-5";
-    public int MaxTokens { get; set; } = 2048;
-}
+public record ClaudeTool(string Name, string Description, IReadOnlyDictionary<string, JsonElement> Schema);
 
-public record ChatTurn(bool FromUser, string Text);
-
-/// <summary>Ein Stück der Antwort: Text, Verbrauch oder der Grund für das Ende.</summary>
-public record ChatChunk(string? Text = null, long InputTokens = 0, long OutputTokens = 0, string? StopReason = null);
+/// <param name="Thorough">Mehr Denkaufwand, für große Pläne.</param>
+public record ClaudeRequest(
+    string Model,
+    int MaxTokens,
+    IReadOnlyList<ClaudeTool> Tools,
+    IReadOnlyList<string> System,
+    IReadOnlyList<ChatMessage> Messages,
+    bool Thorough = false);
 
 /// <summary>Einziger Zugang zur Claude API, läuft nur auf dem Server.</summary>
-public class ClaudeService(ApiKeyStore keys, IConfiguration configuration)
+public class ClaudeService(ApiKeyStore keys, CoachStore store, AnthropicOptions options)
 {
-    private readonly ClaudeOptions _options = configuration.GetSection("Claude").Get<ClaudeOptions>() ?? new();
+    public virtual bool HasKey => keys.Read() is not null;
 
     /// <summary>Prüft einen Key mit einer Anfrage, die keine Tokens kostet.</summary>
-    public async Task CheckAsync(string key) => await CreateClient(key).Models.Retrieve(_options.Model);
+    public async Task CheckAsync(string key) => await CreateClient(key).Models.Retrieve(options.ChatModel);
 
-    public async IAsyncEnumerable<ChatChunk> StreamAsync(
-        IReadOnlyList<string> system,
-        IEnumerable<ChatTurn> turns,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+    /// <summary>Gewähltes Modell. Unbekannte Werte fallen auf appsettings.json zurück.</summary>
+    public async Task<string> GetModelAsync(bool planning)
+    {
+        var choice = await store.LoadModelsAsync();
+        var chosen = planning ? choice.PlanningModel : choice.ChatModel;
+        return chosen is not null && options.Prices.ContainsKey(chosen)
+            ? chosen
+            : planning ? options.PlanningModel : options.ChatModel;
+    }
+
+    /// <returns>Die Ereignisse der Antwort als JSON.</returns>
+    public virtual async IAsyncEnumerable<JsonElement> StreamAsync(
+        ClaudeRequest request,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var key = keys.Read() ?? throw new InvalidOperationException("Kein API-Key hinterlegt.");
         var parameters = new MessageCreateParams
         {
-            Model = _options.Model,
-            MaxTokens = _options.MaxTokens,
-            OutputConfig = new OutputConfig { Effort = Effort.Low },
-            // Prompt Caching: Wiederholte Teile des Gesprächs kosten nur einen Bruchteil.
+            Model = request.Model,
+            MaxTokens = request.MaxTokens,
+            OutputConfig = new OutputConfig { Effort = request.Thorough ? Effort.Medium : Effort.Low },
+            Tools = request.Tools.Select(tool => new ToolUnion(new Tool
+            {
+                Name = tool.Name,
+                Description = tool.Description,
+                InputSchema = new InputSchema(tool.Schema),
+                Strict = true
+            })).ToList(),
+            // Prompt Caching: Prompt und Datenpaket einzeln, dazu automatisch der Verlauf.
+            // Wiederholte Teile kosten dann nur einen Bruchteil.
+            System = request.System
+                .Select(text => new TextBlockParam { Text = text, CacheControl = new CacheControlEphemeral() })
+                .ToList(),
             CacheControl = new CacheControlEphemeral(),
-            System = system.Select(text => new TextBlockParam { Text = text }).ToList(),
-            Messages = turns
-                .Select(t => t.FromUser
-                    ? (MessageParam)new UserMessageParam { Content = t.Text }
-                    : new AssistantMessageParam { Content = t.Text })
-                .ToList()
+            Messages = request.Messages.Select(ToParam).ToList()
         };
 
         await foreach (var e in CreateClient(key).Messages.CreateStreaming(parameters, cancellationToken))
         {
-            if (e.TryPickStart(out var start))
-            {
-                var usage = start.Message.Usage;
-                yield return new ChatChunk(InputTokens:
-                    usage.InputTokens + (usage.CacheReadInputTokens ?? 0) + (usage.CacheCreationInputTokens ?? 0));
-            }
-            else if (e.TryPickContentBlockDelta(out var block) && block.Delta.TryPickText(out var text))
-            {
-                yield return new ChatChunk(text.Text);
-            }
-            else if (e.TryPickDelta(out var delta))
-            {
-                yield return new ChatChunk(OutputTokens: delta.Usage.OutputTokens, StopReason: delta.Delta.StopReason?.Raw());
-            }
+            yield return e.Json;
         }
     }
 
@@ -78,6 +83,15 @@ public class ClaudeService(ApiKeyStore keys, IConfiguration configuration)
             "Claude ist nicht erreichbar. Bitte prüfe deine Internetverbindung.",
         _ => "Das hat nicht geklappt. Bitte versuche es noch einmal."
     };
+
+    private static MessageParam ToParam(ChatMessage message)
+    {
+        using var json = JsonDocument.Parse(message.Content);
+        var blocks = json.RootElement.EnumerateArray().Select(b => new ContentBlockParam(b.Clone())).ToList();
+        return message.FromUser
+            ? new UserMessageParam { Content = blocks }
+            : new AssistantMessageParam { Content = blocks };
+    }
 
     private static AnthropicClient CreateClient(string key) => new() { ApiKey = key };
 }

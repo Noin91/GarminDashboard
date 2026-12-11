@@ -6,22 +6,23 @@ using Microsoft.Extensions.Configuration.UserSecrets;
 namespace GarminDashboard.Services;
 
 /// <summary>
-/// Speichert den Claude-API-Key in den dotnet user-secrets, also außerhalb des
-/// Projektordners. Der Key wird weder geloggt noch an den Browser zurückgegeben.
+/// Verwaltet die API-Keys in den dotnet user-secrets, also außerhalb des
+/// Projektordners. Ein Key wird weder geloggt noch an den Browser zurückgegeben.
 /// </summary>
 public class ApiKeyStore(string path)
 {
-    private const string KeyName = "Anthropic:ApiKey";
+    public const string GarminKey = "Garmin:ApiKey";
+    private const string ClaudeKey = "Anthropic:ApiKey";
     private readonly Lock _lock = new();
 
     public static string DefaultPath => PathHelper.GetSecretsPathFromSecretsId(
         typeof(ApiKeyStore).Assembly.GetCustomAttribute<UserSecretsIdAttribute>()!.UserSecretsId);
 
-    public string? Read()
+    public string? Read(string name = ClaudeKey)
     {
         lock (_lock)
         {
-            return Load()[KeyName]?.GetValue<string>();
+            return Load()[name]?.GetValue<string>();
         }
     }
 
@@ -30,7 +31,7 @@ public class ApiKeyStore(string path)
         lock (_lock)
         {
             var secrets = Load();
-            secrets[KeyName] = key;
+            secrets[ClaudeKey] = key;
             Write(secrets);
         }
     }
@@ -40,7 +41,7 @@ public class ApiKeyStore(string path)
         lock (_lock)
         {
             var secrets = Load();
-            if (secrets.Remove(KeyName))
+            if (secrets.Remove(ClaudeKey))
             {
                 Write(secrets);
             }

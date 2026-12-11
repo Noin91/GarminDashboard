@@ -12,10 +12,6 @@
             @if (Sync.Snapshot is { } s)
             {
                 <span>&nbsp;· Daten @(s.FetchedAt.Date == _now.Date ? $"von {s.FetchedAt:HH:mm}" : $"vom {s.FetchedAt:dd.MM., HH:mm}")</span>
-                @if (s.IsSampleData)
-                {
-                    <span>&nbsp;· Beispieldaten</span>
-                }
             }
         </p>
         <h1>@Greeting</h1>
@@ -39,33 +35,49 @@ else
     // Aus alten Werten keine Empfehlung für heute ableiten.
     var isCurrent = night?.Date == DateOnly.FromDateTime(_now);
     var tip = isCurrent
-        ? Recommendations.Get(data.TrainingReadiness, night?.Hrv, data.HrvAverage, night?.Duration)
+        ? Recommendations.Get(data.Readiness, night?.Hrv, data.HrvAverage, night?.Duration)
         : new Recommendation(Rating.Unknown, "Keine aktuelle Empfehlung",
-            "Für letzte Nacht liegen noch keine Werte vor. Bitte synchronisiere deine Daten.");
+            "Für letzte Nacht liegen noch keine Werte vor. Synchronisiere zuerst deine Uhr und dann hier.");
 
     <div class="stack">
         <section class="card recommendation">
-            <ReadinessRing Value="@(isCurrent ? data.TrainingReadiness : null)" Rating="tip.Rating" />
+            <ReadinessRing Value="@(isCurrent ? data.Readiness : null)" Rating="tip.Rating" />
             <div>
                 <StatusBadge Rating="tip.Rating" />
+                <span class="muted small">Eigene Einschätzung, kein Garmin-Wert</span>
                 <h2>@tip.Title</h2>
                 <p class="muted">@tip.Reason</p>
             </div>
         </section>
 
+        <TodayTrainingCard />
+
         <div class="metrics">
-            <MetricCard IconName="moon" Title="Schlaf"
-                        Value="@(night?.Duration is { } d ? Format.Duration(d) : "–")">
+            <MetricCard IconName="moon" Title="Schlaf" Value="@Text(night?.SleepScore)"
+                        Expanded="_showSleep" OnToggle="() => _showSleep = !_showSleep">
                 <p>@(night?.FellAsleep?.ToString("HH:mm") ?? "–") bis @(night?.WokeUp?.ToString("HH:mm") ?? "–") Uhr</p>
-                <p>Score @Text(night?.SleepScore)</p>
+                <p>Dauer @(night?.Duration is { } d ? Format.Duration(d) : "–")</p>
             </MetricCard>
             <MetricCard IconName="heart-rate-monitor" Title="HFV Nacht" Value="@Text(night?.Hrv, " ms")">
                 <p>7-Tage-Schnitt @(data.HrvAverage is { } avg ? $"{avg:0} ms" : "–")</p>
             </MetricCard>
-            <MetricCard IconName="battery-charging" Title="Body Battery" Value="@Text(night?.BodyBatteryMorning)">
-                <p>Über Nacht geladen: @Text(night?.BodyBatteryCharged)</p>
+            <MetricCard IconName="battery-charging" Title="Body Battery" Value="@Text(night?.BodyBatteryCurrent)">
+                <p>Geladen @Signed("+", night?.BodyBatteryCharged), entladen @Signed("−", night?.BodyBatteryDrained)</p>
+                <p>Beim Aufwachen @Text(night?.BodyBatteryMorning)</p>
+            </MetricCard>
+            <MetricCard IconName="flame" Title="Kalorien"
+                        Value="@Text(night?.ActiveCalories + night?.RestingCalories, " kcal")">
+                <p>Aktiv @Text(night?.ActiveCalories, " kcal")</p>
+                <p>Passiv @Text(night?.RestingCalories, " kcal")</p>
             </MetricCard>
         </div>
+
+        @if (_showSleep)
+        {
+            <SleepScoreChart Nights="data.Nights" />
+        }
+
+        <NextGoalCard />
 
         <div class="columns">
             <section class="card">
@@ -81,18 +93,19 @@ else
             </section>
             <ActivityCard Activity="data.LastActivity" />
         </div>
-
-        <CopyExportButton Data="data" />
     </div>
 }
 
 @code {
     private readonly DateTime _now = DateTime.Now;
+    private bool _showSleep;
 
     // Leerer Handler: Nach dem Ereignis zeichnet Blazor die Seite neu.
     private static void Refresh() { }
 
-    private static string Text(int? value, string unit = "") => value is { } v ? $"{v}{unit}" : "–";
+    private static string Text(int? value, string unit = "") => value is { } v ? $"{v:N0}{unit}" : "–";
+
+    private static string Signed(string sign, int? value) => value is null ? "–" : $"{sign}{value}";
 
     private string Greeting
     {

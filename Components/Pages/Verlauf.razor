@@ -1,0 +1,29 @@
+@page "/training"
+@inject SyncService Sync
+
+<PageTitle>Training</PageTitle>
+
+<h1>Training</h1>
+
+<TrainingTabs />
+
+@if (Sync.Snapshot is { Activities.Count: > 0 } data)
+{
+    <div class="metrics">
+        @foreach (var group in data.Activities.GroupBy(a => a.Sport).OrderByDescending(g => g.Count()))
+        {
+            <a class="card metric clickable" href="training/@group.Key.ToString().ToLowerInvariant()">
+                <h2><span class="icon-tile"><Icon Name="@Format.SportIcon(group.Key)" /></span> @Format.SportName(group.Key)</h2>
+                <p class="metric-value">@group.Count()</p>
+                <p class="muted">@(group.Count() == 1 ? "Training" : "Trainings"), zuletzt @group.Max(a => a.Start).ToString("dd.MM.yyyy")</p>
+            </a>
+        }
+    </div>
+}
+else
+{
+    <EmptyState IconName="bike" Title="Noch keine Trainings">
+        <p>Hole deine Aktivitäten von Garmin, dann erscheinen sie hier.</p>
+        <SyncButton OnSynced="StateHasChanged" />
+    </EmptyState>
+}

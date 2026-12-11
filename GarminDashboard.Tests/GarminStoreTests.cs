@@ -27,7 +27,7 @@ public sealed class GarminStoreTests : IDisposable
     [Fact]
     public async Task Alle_Werte_ueberstehen_Speichern_und_Laden()
     {
-        var data = await new MockGarminClient().GetSnapshotAsync();
+        var data = SampleData.Create();
         await _store.SaveAsync(data);
         var loaded = (await _store.LoadAsync())!;
 
@@ -64,7 +64,7 @@ public sealed class GarminStoreTests : IDisposable
         Directory.Delete(_folder, recursive: true);
     }
 
-    private static GarminSnapshot Snapshot(Night night) => new(Now, false, [night], []);
+    private static GarminSnapshot Snapshot(Night night) => new(Now, [night], []);
 
     private class Factory(DbContextOptions<GarminDbContext> options) : IDbContextFactory<GarminDbContext>
     {

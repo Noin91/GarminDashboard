@@ -1,0 +1,49 @@
+@using System.Globalization
+
+<div class="week-bars">
+    @foreach (var week in Plan.Weeks)
+    {
+        var events = Events(week).ToList();
+        <button type="button" @key="week.Number" aria-pressed="@(week.Number == Selected ? "true" : "false")"
+                aria-label="@Label(week, events)" title="@Label(week, events)" @onclick="() => OnSelect.InvokeAsync(week.Number)">
+            <span>@week.TargetHours.ToString("0.#")</span>
+            <svg aria-hidden="true">
+                <rect class="plan-bar @(week.Recovery ? "recovery" : null) @(IsCurrent(week) ? "current" : null)"
+                      x="15%" width="70%" y="@P(100 - Height(week))" height="@P(Height(week))" rx="3" />
+            </svg>
+            <span>@week.Number</span>
+            <span class="marker">@Marker(week, events)</span>
+        </button>
+    }
+</div>
+<p class="muted">Zielstunden je Woche. Gestrichelt: Erholungswoche. ◆ Event, ◇ möglicher Zeitraum eines Events, T FTP-Test.</p>
+
+@code {
+    [Parameter, EditorRequired] public TrainingPlan Plan { get; set; } = default!;
+    [Parameter] public Season? Season { get; set; }
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+    [Parameter] public int Selected { get; set; }
+    [Parameter] public EventCallback<int> OnSelect { get; set; }
+
+    private bool IsCurrent(PlanWeek week) => week.Start <= Today && Today <= week.End;
+
+    private IEnumerable<SeasonEvent> Events(PlanWeek week) => Season?.Events
+        .Where(e => e.Done is null && e.DateFrom <= week.End && e.DateTo >= week.Start) ?? [];
+
+    private double Height(PlanWeek week) => week.TargetHours / Math.Max(1, Plan.Weeks.Max(w => w.TargetHours)) * 100;
+
+    private static string Marker(PlanWeek week, List<SeasonEvent> events) =>
+        (events.Any(e => e.DatePrecision == DatePrecision.Day) ? "◆" : events.Count > 0 ? "◇" : "")
+        + (week.Sessions.Any(s => s.IsFtpTest) ? "T" : "");
+
+    private static string Label(PlanWeek week, List<SeasonEvent> events) => string.Join(", ", new[]
+    {
+        $"Woche {week.Number} ab {week.Start:dd.MM.}",
+        $"{week.TargetHours:0.#} Stunden",
+        week.Recovery ? "Erholungswoche" : "",
+        week.Sessions.Any(s => s.IsFtpTest) ? "FTP-Test" : "",
+        string.Join(", ", events.Select(e => e.DatePrecision == DatePrecision.Day ? e.Name : $"möglich: {e.Name}"))
+    }.Where(part => part.Length > 0));
+
+    private static string P(double value) => value.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+}

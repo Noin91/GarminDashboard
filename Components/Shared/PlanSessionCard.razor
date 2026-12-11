@@ -1,0 +1,72 @@
+@inject TrainingPlanner Planner
+@inject SyncService Sync
+
+<details class="session @(Session.KeySession ? "key" : null)">
+    <summary>
+        <Icon Name="@Format.SportIcon(Session.Sport)" Size="16" />
+        <span>@Session.Name</span>
+        <span class="muted">@Format.SessionDetails(Session)</span>
+        @if (Session.Status != PlanSessionStatus.Planned)
+        {
+            <span class="badge rating-unknown">@Format.SessionStatusName(Session.Status)</span>
+        }
+    </summary>
+    <div class="session-body">
+        @if (Session.KeySession)
+        {
+            <p class="muted">Schlüsseleinheit</p>
+        }
+        <p>@Session.Description</p>
+        @if (Activity is { } activity)
+        {
+            <p class="muted">
+                Tatsächlich: @Format.Duration(activity.Duration)@(activity.AverageHeartRate is { } hr ? $" · Ø {hr} bpm" : "")@(activity.AveragePower is { } watt ? $" · Ø {watt} W" : "")@(activity.TrainingStressScore is { } tss ? $" · TSS {tss:0}" : "")
+            </p>
+        }
+        @if (_editing)
+        {
+            <PlanSessionEditor Session="Session" OnClose="CloseAsync" />
+        }
+        else
+        {
+            <SessionSteps Session="Session" />
+            @if (!Session.IsDone)
+            {
+                <div class="button-row">
+                    <button type="button" @onclick="() => _editing = true">Bearbeiten</button>
+                </div>
+            }
+        }
+        <div class="filter" role="group" aria-label="Status">
+            @foreach (var status in Enum.GetValues<PlanSessionStatus>())
+            {
+                <button type="button" aria-pressed="@(status == Session.Status ? "true" : "false")"
+                        @onclick="() => SetStatusAsync(status)">@Format.SessionStatusName(status)</button>
+            }
+        </div>
+    </div>
+</details>
+
+@code {
+    private bool _editing;
+
+    [Parameter, EditorRequired] public PlanSession Session { get; set; } = default!;
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private TrainingActivity? Activity => Session.ActivityId is { } id ? Sync.Snapshot?.Activities.FirstOrDefault(a => a.Id == id) : null;
+
+    private async Task CloseAsync(bool saved)
+    {
+        _editing = false;
+        if (saved)
+        {
+            await OnChanged.InvokeAsync();
+        }
+    }
+
+    private async Task SetStatusAsync(PlanSessionStatus status)
+    {
+        await Planner.SetStatusAsync(Session.Id, status);
+        await OnChanged.InvokeAsync();
+    }
+}

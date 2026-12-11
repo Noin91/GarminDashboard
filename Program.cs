@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text;
 using GarminDashboard.Components;
 using GarminDashboard.Persistence;
 using GarminDashboard.Services;
@@ -19,28 +20,38 @@ builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, p
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-var useMock = builder.Configuration.GetValue<bool>("Garmin:UseMock");
-if (!useMock)
-{
-    throw new InvalidOperationException(
-        "Der echte Garmin-Client fehlt noch. Bitte mit Garmin:UseMock = true starten (Umgebung Development).");
-}
-// Eigene Datei für Beispieldaten, damit sie nie in den echten Verlauf geraten.
 var dataFolder = Path.Combine(
     builder.Environment.ContentRootPath, builder.Configuration["Database:Folder"] ?? "data");
 var connection = new SqliteConnectionStringBuilder
 {
-    DataSource = Path.Combine(dataFolder, useMock ? "garmin-mock.db" : "garmin.db")
+    DataSource = Path.Combine(dataFolder, "garmin.db")
 };
 builder.Services.AddDbContextFactory<GarminDbContext>(options => options.UseSqlite(connection.ToString()));
 builder.Services.AddSingleton<GarminStore>();
 
-builder.Services.AddSingleton<IGarminClient, MockGarminClient>();
-builder.Services.AddSingleton<MockTrainingPlan>();
-builder.Services.AddSingleton<TrainingPlan>();
+// Eigener HttpClient statt Factory: Die würde jede Anfrage loggen.
+builder.Services.AddSingleton<IGarminClient>(services => new GarminClient(
+    new HttpClient(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(10)
+    })
+    {
+        BaseAddress = new Uri(GarminClient.BaseUrl),
+        Timeout = TimeSpan.FromSeconds(30)
+    },
+    () => services.GetRequiredService<ApiKeyStore>().Read(ApiKeyStore.GarminKey),
+    pause: TimeSpan.FromMilliseconds(300)));
+builder.Services.AddSingleton(builder.Configuration.GetSection("Anthropic").Get<AnthropicOptions>() ?? new());
+builder.Services.AddSingleton<CoachStore>();
+builder.Services.AddSingleton<SeasonStore>();
+builder.Services.AddSingleton<PlanStore>();
+builder.Services.AddSingleton<DayStore>();
+builder.Services.AddSingleton<TrainingPlanner>();
 builder.Services.AddSingleton(new ApiKeyStore(ApiKeyStore.DefaultPath));
 builder.Services.AddSingleton<ClaudeService>();
-builder.Services.AddScoped<CoachChat>();
+builder.Services.AddSingleton(services => ActivatorUtilities.CreateInstance<CoachChat>(
+    services, Path.Combine(builder.Environment.ContentRootPath, "Prompts", "coach.md")));
 builder.Services.AddSingleton<SyncService>();
 builder.Services.AddSingleton<RecommendationService>();
 builder.Services.AddSingleton<ClaudeExportService>();
@@ -62,6 +73,10 @@ await using (var db = await app.Services.GetRequiredService<IDbContextFactory<Ga
     await db.Database.MigrateAsync();
 }
 await app.Services.GetRequiredService<SyncService>().LoadAsync();
+var planner = app.Services.GetRequiredService<TrainingPlanner>();
+await planner.LoadAsync();
+await planner.UpdateTargetsAsync(
+    await app.Services.GetRequiredService<CoachStore>().LoadProfileAsync(), DateOnly.FromDateTime(DateTime.Now));
 
 if (!app.Environment.IsDevelopment())
 {
@@ -95,6 +110,11 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.UseAntiforgery();
 
 app.MapStaticAssets();
+// Alte Adresse, etwa aus Lesezeichen.
+app.MapGet("/trainingsplanung", () => Results.Redirect("/trainingsplan"));
+app.MapGet("/saison/export", async (SeasonStore seasons) => await seasons.LoadAsync() is { } season
+    ? Results.File(Encoding.UTF8.GetBytes(SeasonFile.ToJson(season)), "application/json", "saison.json")
+    : Results.NotFound());
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

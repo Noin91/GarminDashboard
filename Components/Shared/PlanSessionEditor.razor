@@ -1,0 +1,91 @@
+@inject TrainingPlanner Planner
+@inject CoachStore Store
+
+<form @onsubmit="SaveAsync">
+    <div class="fields">
+        <div>
+            <label for="@Id("datum")">Datum</label>
+            <input id="@Id("datum")" type="date" @bind="_date" />
+        </div>
+        <div>
+            <label for="@Id("dauer")">Dauer (min)</label>
+            <input id="@Id("dauer")" type="number" min="5" max="1440" @bind="_minutes" />
+        </div>
+        <div>
+            <label for="@Id("ziel")">Ziel</label>
+            <select id="@Id("ziel")" @bind="_unit">
+                <option value="">Keins</option>
+                <option value="bpm">Puls (bpm)</option>
+                <option value="watt">Leistung (Watt)</option>
+                <option value="rpe">Anstrengung (RPE)</option>
+            </select>
+        </div>
+        @if (_unit.Length > 0)
+        {
+            <div>
+                <label for="@Id("von")">Von</label>
+                <input id="@Id("von")" type="number" min="1" max="2000" @bind="_min" />
+            </div>
+            <div>
+                <label for="@Id("bis")">Bis</label>
+                <input id="@Id("bis")" type="number" min="1" max="2000" @bind="_max" />
+            </div>
+        }
+    </div>
+    @if (Session.Steps.Count > 0)
+    {
+        <p class="muted">Änderst du Dauer oder Ziel, passen die Schritte nicht mehr und werden gelöscht.</p>
+    }
+    @if (_error is not null)
+    {
+        <p role="alert" class="error">@_error</p>
+    }
+    <div class="button-row">
+        <button type="submit">Speichern</button>
+        <button type="button" @onclick="() => OnClose.InvokeAsync(false)">Abbrechen</button>
+    </div>
+</form>
+
+@code {
+    private DateOnly _date;
+    private int? _minutes;
+    private string _unit = "";
+    private int? _min;
+    private int? _max;
+    private string? _error;
+
+    [Parameter, EditorRequired] public PlanSession Session { get; set; } = default!;
+
+    /// <summary>true nach dem Speichern, false beim Abbrechen.</summary>
+    [Parameter] public EventCallback<bool> OnClose { get; set; }
+
+    private string Id(string name) => $"{name}-{Session.Id}";
+
+    protected override void OnInitialized()
+    {
+        (_date, _minutes, _min, _max) = (Session.Date, Session.Minutes, Session.TargetMin, Session.TargetMax);
+        _unit = Session.TargetKind switch
+        {
+            TargetKind.HeartRate => "bpm",
+            TargetKind.Power => "watt",
+            TargetKind.Rpe => "rpe",
+            _ => ""
+        };
+    }
+
+    private async Task SaveAsync()
+    {
+        try
+        {
+            _error = await Planner.EditAsync(Session.Id, _date, _minutes, _unit, _min, _max, await Store.LoadProfileAsync());
+        }
+        catch (Exception e) when (e is Microsoft.EntityFrameworkCore.DbUpdateException or System.Data.Common.DbException)
+        {
+            _error = "Die Einheit ließ sich nicht speichern.";
+        }
+        if (_error is null)
+        {
+            await OnClose.InvokeAsync(true);
+        }
+    }
+}

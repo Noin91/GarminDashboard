@@ -20,4 +20,9 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Garmin verlangt TLS 1.3. Das kann .NET auf macOS nur über Apples Network.framework. -->
+    <RuntimeHostConfigurationOption Include="System.Net.Security.UseNetworkFramework" Value="true" />
+  </ItemGroup>
+
 </Project>

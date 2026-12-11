@@ -1,0 +1,47 @@
+@inject CoachStore Store
+@inject ClaudeService Claude
+@inject AnthropicOptions Options
+
+<section class="card">
+    <h2>Claude-Modell</h2>
+    <div class="fields">
+        <div>
+            <label for="planning-model">Für Pläne und Tagesoptionen</label>
+            <select id="planning-model" value="@_planning" @onchange="e => SaveAsync(e.Value as string, _chat)">
+                @foreach (var model in Options.Prices.Keys)
+                {
+                    <option value="@model">@model</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label for="chat-model">Für den Chat</label>
+            <select id="chat-model" value="@_chat" @onchange="e => SaveAsync(_planning, e.Value as string)">
+                @foreach (var model in Options.Prices.Keys)
+                {
+                    <option value="@model">@model</option>
+                }
+            </select>
+        </div>
+    </div>
+    <p class="muted" role="status">@(_status ?? "Sonnet plant gründlicher, Haiku ist deutlich günstiger.")</p>
+</section>
+
+@code {
+    private string? _planning;
+    private string? _chat;
+    private string? _status;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _planning = await Claude.GetModelAsync(planning: true);
+        _chat = await Claude.GetModelAsync(planning: false);
+    }
+
+    private async Task SaveAsync(string? planning, string? chat)
+    {
+        (_planning, _chat) = (planning, chat);
+        await Store.SaveModelsAsync(new ModelChoice { PlanningModel = planning, ChatModel = chat });
+        _status = "Gespeichert.";
+    }
+}

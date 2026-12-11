@@ -22,20 +22,20 @@ public class RecommendationService
 
     private static Recommendation FromReadiness(int readiness, bool? hrvNormal) => (readiness, hrvNormal) switch
     {
-        (< 30, _) => Rest($"Deine Bereitschaft ist mit {readiness} niedrig."),
-        (<= 50, _) => Easy($"Deine Bereitschaft liegt mit {readiness} im mittleren Bereich."),
-        (_, true) => Intense($"Deine Bereitschaft ist mit {readiness} gut und die HFV liegt im Normalbereich."),
-        (_, false) => Easy($"Deine Bereitschaft ist mit {readiness} gut, aber die HFV liegt unter deinem Normalbereich."),
-        (_, null) => Easy($"Deine Bereitschaft ist mit {readiness} gut, aber für die HFV fehlen Vergleichswerte.")
+        (< 30, _) => Rest($"Deine Bereitschaft ist nach eigener Einschätzung mit {readiness} niedrig."),
+        (<= 50, _) => Easy($"Deine Bereitschaft liegt nach eigener Einschätzung mit {readiness} im mittleren Bereich."),
+        (_, true) => Intense($"Deine Bereitschaft ist nach eigener Einschätzung mit {readiness} gut und die HFV liegt im Normalbereich."),
+        (_, false) => Easy($"Deine Bereitschaft ist nach eigener Einschätzung mit {readiness} gut, aber die HFV liegt unter deinem Normalbereich."),
+        (_, null) => Easy($"Deine Bereitschaft ist nach eigener Einschätzung mit {readiness} gut, aber für die HFV fehlen Vergleichswerte.")
     };
 
     private static Recommendation FromHrvAndSleep(bool? hrvNormal, TimeSpan? sleep)
     {
-        const string hint = "Ohne Trainingsbereitschaft, nur aus HFV und Schlafdauer: ";
+        const string hint = "Eigene Einschätzung nur aus HFV und Schlafdauer: ";
 
         return (hrvNormal, sleep) switch
         {
-            (null, null) => new(Rating.Unknown, "Keine Empfehlung möglich", "Bereitschaft, HFV und Schlafdauer sind nicht verfügbar."),
+            (null, null) => new(Rating.Unknown, "Keine Empfehlung möglich", "HFV und Schlafdauer sind nicht verfügbar."),
             (true, { } s) when s >= GoodSleep => Intense(hint + "Beides ist gut."),
             (false, { } s) when s < ShortSleep => Rest(hint + "Die HFV ist niedrig und der Schlaf war kurz."),
             (null, _) => Easy(hint + "Für die HFV fehlen Vergleichswerte."),

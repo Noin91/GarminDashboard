@@ -1,5 +1,17 @@
-<section class="card metric">
-    <h2><span class="icon-tile accent"><Icon Name="@IconName" /></span> @Title</h2>
+<section class="card metric @(OnToggle.HasDelegate ? "clickable" : null)">
+    <h2>
+        <span class="icon-tile accent"><Icon Name="@IconName" /></span>
+        @if (OnToggle.HasDelegate)
+        {
+            @* Die Klickfläche des Buttons reicht per CSS über die ganze Karte. *@
+            <button type="button" class="card-toggle" aria-expanded="@(Expanded ? "true" : "false")" @onclick="OnToggle">@Title</button>
+            <span class="card-hint"><Icon Name="trending-up" Size="16" /></span>
+        }
+        else
+        {
+            @Title
+        }
+    </h2>
     <p class="metric-value">@Value</p>
     <div class="muted">@ChildContent</div>
 </section>
@@ -9,4 +21,8 @@
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter, EditorRequired] public string Value { get; set; } = "";
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Macht die Karte anklickbar, etwa um einen Verlauf zu öffnen.</summary>
+    [Parameter] public EventCallback OnToggle { get; set; }
+    [Parameter] public bool Expanded { get; set; }
 }

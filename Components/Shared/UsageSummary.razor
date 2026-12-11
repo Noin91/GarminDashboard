@@ -1,0 +1,59 @@
+@inject CoachStore Store
+@inject AnthropicOptions Options
+
+<section class="card">
+    <h2>Verbrauch im @DateTime.Now.ToString("MMMM yyyy")</h2>
+    @if (_usage is { Count: 0 })
+    {
+        <p class="muted">Diesen Monat gab es noch keine Anfragen an Claude.</p>
+    }
+    else if (_usage is not null)
+    {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Verbrauch">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Modell</th>
+                        <th scope="col" class="num">Aufrufe</th>
+                        <th scope="col" class="num">Input</th>
+                        <th scope="col" class="num">Output</th>
+                        <th scope="col" class="num">Cache gelesen</th>
+                        <th scope="col" class="num">Cache geschrieben</th>
+                        <th scope="col" class="num">Kosten</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var group in _usage.GroupBy(u => u.Model).OrderBy(g => g.Key))
+                    {
+                        <tr>
+                            <td>@group.Key</td>
+                            <td class="num">@group.Count()</td>
+                            <td class="num">@group.Sum(u => u.InputTokens).ToString("N0")</td>
+                            <td class="num">@group.Sum(u => u.OutputTokens).ToString("N0")</td>
+                            <td class="num">@group.Sum(u => u.CacheReadTokens).ToString("N0")</td>
+                            <td class="num">@group.Sum(u => u.CacheWriteTokens).ToString("N0")</td>
+                            <td class="num">@(Cost(group) is { } cost ? Dollars(cost) : "–")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p>Geschätzte Kosten: @Dollars(_usage.GroupBy(u => u.Model).Sum(g => Cost(g) ?? 0))</p>
+    }
+    <p class="muted">Geschätzt aus den Preisen in appsettings.json, ohne Steuern. Verbindlich ist die Abrechnung in der Claude Console.</p>
+</section>
+
+@code {
+    private List<ApiUsage>? _usage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var now = DateTime.Now;
+        _usage = await Store.LoadUsageAsync(new DateTime(now.Year, now.Month, 1));
+    }
+
+    private decimal? Cost(IGrouping<string, ApiUsage> group) =>
+        Options.Prices.TryGetValue(group.Key, out var price) ? group.Sum(price.CostOf) : null;
+
+    private static string Dollars(decimal value) => value is > 0 and < 0.01m ? "unter 0,01 $" : $"{value:N2} $";
+}

@@ -15,7 +15,7 @@ partial class GarminDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211085248_Start";
+    public override string LastMigrationId => "20261211141212_Trainingstag";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -30,12 +30,134 @@ partial class GarminDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("FetchedAt")
                     .HasColumnType("TEXT");
 
-                b.Property<bool>("IsSampleData")
+                b.HasKey("Id");
+
+                b.ToTable("SyncStates");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.ApiUsage", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("At")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("CacheReadTokens")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("CacheWriteTokens")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("InputTokens")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Model")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("OutputTokens")
                     .HasColumnType("INTEGER");
 
                 b.HasKey("Id");
 
-                b.ToTable("SyncStates");
+                b.HasIndex("At");
+
+                b.ToTable("ApiUsages");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.ChatMessage", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("ConversationId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("FromUser")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ConversationId");
+
+                b.ToTable("ChatMessages");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.Conversation", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateOnly?>("Date")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("StartedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("TrainingPlanId")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Date")
+                    .IsUnique();
+
+                b.HasIndex("TrainingPlanId")
+                    .IsUnique();
+
+                b.ToTable("Conversations");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.DayOverride", b =>
+            {
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Option")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("PlanSessionId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Planned")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("TrainingPlanId")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Date");
+
+                b.ToTable("DayOverrides");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.ModelChoice", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("ChatModel")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("PlanningModel")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("ModelChoices");
             });
 
         modelBuilder.Entity("GarminDashboard.Services.Night", b =>
@@ -43,13 +165,25 @@ partial class GarminDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly>("Date")
                     .HasColumnType("TEXT");
 
+                b.Property<int?>("ActiveCalories")
+                    .HasColumnType("INTEGER");
+
                 b.Property<long?>("Awake")
                     .HasColumnType("INTEGER");
 
                 b.Property<int?>("BodyBatteryCharged")
                     .HasColumnType("INTEGER");
 
+                b.Property<int?>("BodyBatteryCurrent")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("BodyBatteryDrained")
+                    .HasColumnType("INTEGER");
+
                 b.Property<int?>("BodyBatteryMorning")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("DayStress")
                     .HasColumnType("INTEGER");
 
                 b.Property<long?>("Deep")
@@ -64,6 +198,12 @@ partial class GarminDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("Hrv")
                     .HasColumnType("INTEGER");
 
+                b.Property<int?>("HrvNormalFrom")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("HrvNormalTo")
+                    .HasColumnType("INTEGER");
+
                 b.Property<string>("HrvStatus")
                     .HasColumnType("TEXT");
 
@@ -71,6 +211,9 @@ partial class GarminDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("INTEGER");
 
                 b.Property<long?>("Rem")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("RestingCalories")
                     .HasColumnType("INTEGER");
 
                 b.Property<int?>("RestlessMoments")
@@ -82,15 +225,335 @@ partial class GarminDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("Stress")
                     .HasColumnType("INTEGER");
 
-                b.Property<int?>("TrainingReadiness")
-                    .HasColumnType("INTEGER");
-
                 b.Property<DateTime?>("WokeUp")
                     .HasColumnType("TEXT");
 
                 b.HasKey("Date");
 
                 b.ToTable("Nights");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.PlanSession", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("ActivityId")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("KeySession")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("ManualTarget")
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("MatchRejected")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("Minutes")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("Optional")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("PlanWeekId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Sport")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Steps")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("TargetKind")
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("TargetMax")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("TargetMin")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Zone")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PlanWeekId");
+
+                b.ToTable("PlanSession");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.PlanWeek", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Focus")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Note")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Number")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Phase")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("Recovery")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateOnly>("Start")
+                    .HasColumnType("TEXT");
+
+                b.Property<double>("TargetHours")
+                    .HasColumnType("REAL");
+
+                b.Property<int?>("TargetTss")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("TrainingPlanId")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TrainingPlanId");
+
+                b.ToTable("PlanWeek");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.Profile", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("INTEGER");
+
+                b.PrimitiveCollection<string>("Appointments")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("Ftp")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateOnly?>("FtpTestDate")
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("MaxHeartRate")
+                    .HasColumnType("INTEGER");
+
+                b.PrimitiveCollection<string>("Minutes")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Notes")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.PrimitiveCollection<string>("Sports")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("Profiles");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.Season", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Motto")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("Seasons");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.SeasonEvent", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateOnly>("DateFrom")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("DatePrecision")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateOnly>("DateTo")
+                    .HasColumnType("TEXT");
+
+                b.Property<double?>("DistanceKm")
+                    .HasColumnType("REAL");
+
+                b.Property<DateOnly?>("Done")
+                    .HasColumnType("TEXT");
+
+                b.Property<double?>("ElevationM")
+                    .HasColumnType("REAL");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Notes")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("Optional")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Organizer")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Priority")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("SeasonId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SeasonId");
+
+                b.ToTable("SeasonEvent");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.SeasonPhase", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Focus")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateOnly>("From")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("SeasonId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateOnly>("To")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SeasonId");
+
+                b.ToTable("SeasonPhase");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.SeasonRule", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<double?>("EasyShare")
+                    .HasColumnType("REAL");
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("SeasonId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<double?>("Threshold")
+                    .HasColumnType("REAL");
+
+                b.Property<string>("Weekday")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SeasonId");
+
+                b.ToTable("SeasonRule");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.SeasonTarget", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateOnly?>("ByDate")
+                    .HasColumnType("TEXT");
+
+                b.Property<double?>("Current")
+                    .HasColumnType("REAL");
+
+                b.Property<double?>("GoalMax")
+                    .HasColumnType("REAL");
+
+                b.Property<double?>("GoalMin")
+                    .HasColumnType("REAL");
+
+                b.Property<string>("Label")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Metric")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("SeasonId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<double?>("Start")
+                    .HasColumnType("REAL");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SeasonId");
+
+                b.ToTable("SeasonTarget");
             });
 
         modelBuilder.Entity("GarminDashboard.Services.TrainingActivity", b =>
@@ -107,8 +570,17 @@ partial class GarminDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("Cadence")
                     .HasColumnType("INTEGER");
 
+                b.Property<int?>("Calories")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("Distance")
+                    .HasColumnType("INTEGER");
+
                 b.Property<long>("Duration")
                     .HasColumnType("INTEGER");
+
+                b.Property<double?>("IntensityFactor")
+                    .HasColumnType("REAL");
 
                 b.Property<string>("Intervals")
                     .IsRequired()
@@ -131,11 +603,141 @@ partial class GarminDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("Start")
                     .HasColumnType("TEXT");
 
+                b.Property<double?>("TrainingStressScore")
+                    .HasColumnType("REAL");
+
                 b.HasKey("Id");
 
                 b.HasIndex("Start");
 
                 b.ToTable("Activities");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.TrainingDay", b =>
+            {
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("Legs")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("Motivation")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Notes")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Options")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("Sleep")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Date");
+
+                b.ToTable("TrainingDays");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.TrainingPlan", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Model")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateOnly>("StartDate")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("TrainingPlans");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.PlanSession", b =>
+            {
+                b.HasOne("GarminDashboard.Services.PlanWeek", null)
+                    .WithMany("Sessions")
+                    .HasForeignKey("PlanWeekId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.PlanWeek", b =>
+            {
+                b.HasOne("GarminDashboard.Services.TrainingPlan", null)
+                    .WithMany("Weeks")
+                    .HasForeignKey("TrainingPlanId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.SeasonEvent", b =>
+            {
+                b.HasOne("GarminDashboard.Services.Season", null)
+                    .WithMany("Events")
+                    .HasForeignKey("SeasonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.SeasonPhase", b =>
+            {
+                b.HasOne("GarminDashboard.Services.Season", null)
+                    .WithMany("Phases")
+                    .HasForeignKey("SeasonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.SeasonRule", b =>
+            {
+                b.HasOne("GarminDashboard.Services.Season", null)
+                    .WithMany("Rules")
+                    .HasForeignKey("SeasonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.SeasonTarget", b =>
+            {
+                b.HasOne("GarminDashboard.Services.Season", null)
+                    .WithMany("Targets")
+                    .HasForeignKey("SeasonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.PlanWeek", b =>
+            {
+                b.Navigation("Sessions");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.Season", b =>
+            {
+                b.Navigation("Events");
+
+                b.Navigation("Phases");
+
+                b.Navigation("Rules");
+
+                b.Navigation("Targets");
+            });
+
+        modelBuilder.Entity("GarminDashboard.Services.TrainingPlan", b =>
+            {
+                b.Navigation("Weeks");
             });
 #pragma warning restore 612, 618
     }

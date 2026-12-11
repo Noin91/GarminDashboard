@@ -1,0 +1,225 @@
+@page "/trainingsplan"
+@implements IDisposable
+@inject TrainingPlanner Planner
+@inject CoachChat Chat
+@inject ClaudeService Claude
+@inject CoachStore Store
+@inject SeasonStore Seasons
+@inject SyncService Sync
+@inject DayStore Days
+
+<PageTitle>Training</PageTitle>
+
+<header class="page-header">
+    <div>
+        <h1>Training</h1>
+        @if (Planner.Plan is { } p)
+        {
+            <p class="muted">
+                @p.StartDate.ToString("dd.MM.yyyy") bis @p.EndDate.ToString("dd.MM.yyyy")@(Phase is { Length: > 0 } phase ? $" · Phase {phase}" : "") · erstellt am @p.CreatedAt.ToString("dd.MM.yyyy")
+            </p>
+        }
+    </div>
+    @if (_hasKey)
+    {
+        <button type="button" class="primary" disabled="@Chat.IsBusy" @onclick="GenerateAsync">
+            @(Chat.IsBusy ? "Claude arbeitet …" : "Trainingsvorschlag generieren")
+        </button>
+    }
+</header>
+
+<TrainingTabs />
+
+<div class="stack">
+    @if (!_hasKey)
+    {
+        <p>Zum Planen fehlt noch dein Claude-API-Key. <a href="einstellungen">Zu den Einstellungen</a></p>
+    }
+    @if (_confirm && Planner.Plan is { } existing)
+    {
+        <section class="card">
+            <h2>Aktiven Plan ersetzen?</h2>
+            <p>Es gibt schon einen Plan vom @existing.CreatedAt.ToString("dd.MM.yyyy"). Er wird archiviert, sobald der neue gespeichert ist.</p>
+            <div class="button-row">
+                <button type="button" disabled="@Chat.IsBusy" @onclick="CreateAsync">Ersetzen</button>
+                <button type="button" @onclick="() => _confirm = false">Abbrechen</button>
+            </div>
+        </section>
+    }
+    @if (Chat.IsBusy && Chat.BusyDate is null)
+    {
+        <p role="status" class="muted">@Chat.Activity Ein ganzer Plan kann einige Minuten dauern.</p>
+    }
+    @if (Chat.Notice(null) is { } notice)
+    {
+        <p role="alert" class="error">@notice</p>
+    }
+    @if (Chat.PlanSummary.Length > 0)
+    {
+        <section class="card">
+            <h2>Claude zum neuen Plan</h2>
+            <div class="bubble-text">@Chat.PlanSummary</div>
+        </section>
+    }
+
+    @if (Planner.Plan is { } plan)
+    {
+        <section class="card">
+            <h2>12 Wochen</h2>
+            <PlanOverview Plan="plan" Season="_season" Today="_today" Selected="Week.Number" OnSelect="number => _selected = number" />
+        </section>
+    }
+
+    @if (Planner.Plan is not null)
+    {
+        var week = Week;
+        <section class="card">
+            <div class="card-header">
+                <h2>Woche @week.Number · @week.Start.ToString("dd.MM.") bis @week.End.ToString("dd.MM.")</h2>
+                @if (week.Recovery)
+                {
+                    <span class="badge rating-unknown">Erholungswoche</span>
+                }
+            </div>
+            <p>@week.Focus</p>
+            @if (MissingHint is { } hint)
+            {
+                <p class="muted">@hint <a href="einstellungen/profil">Zum Profil</a></p>
+            }
+            @foreach (var e in EventsOf(week))
+            {
+                <p class="muted">@(e.DatePrecision == DatePrecision.Day ? "Event" : "Möglicher Zeitraum"): @e.Name (@Format.EventDate(e))</p>
+            }
+            <dl class="facts plan-week-facts">
+                <dt>Geplant</dt>
+                <dd>@week.TargetHours.ToString("0.#") h@(week.TargetTss is { } target ? $" · TSS {target}" : "")</dd>
+                @if (Actual(week) is { } actual)
+                {
+                    <dt>Tatsächlich</dt>
+                    <dd>@actual.Hours.ToString("0.#") h · @ActualTss(actual)</dd>
+                }
+            </dl>
+            @for (var i = 0; i < 7; i++)
+            {
+                var date = week.Start.AddDays(i);
+                var sessions = week.Sessions.Where(s => s.Date == date).ToList();
+                var appointment = Appointment(i, sessions);
+                <div class="plan-day @(date == _today ? "today" : null)" @key="date">
+                    <p><a href="tag/@date.ToString("yyyy-MM-dd")">@date.ToString("ddd dd.MM.")</a></p>
+                    <div>
+                        @foreach (var session in sessions)
+                        {
+                            <PlanSessionCard Session="session" OnChanged="StateHasChanged" @key="session.Id" />
+                        }
+                        @if (Selected(date) is { Option.AsPlanned: false } selected)
+                        {
+                            <p class="plan-override"><span class="badge priority-a">Angepasst</span> geplant: @selected.Planned, gewählt: @selected.Option.Title</p>
+                        }
+                        @if (appointment.Length > 0)
+                        {
+                            <p class="muted">Fester Termin: @appointment</p>
+                        }
+                        else if (sessions.Count == 0)
+                        {
+                            <p class="muted">Ruhetag</p>
+                        }
+                    </div>
+                </div>
+            }
+        </section>
+    }
+    else
+    {
+        <EmptyState IconName="calendar" Title="Noch kein Trainingsplan">
+            <p>Claude erstellt dir einen Plan über 12 Wochen, der am nächsten Montag beginnt.</p>
+        </EmptyState>
+    }
+
+    <p class="muted">
+        Datenschutz: Beim Generieren gehen dein Trainingsprofil, dein Saisonplan, die Schlaf-, HFV- und
+        Trainingswerte der letzten 14 Tage, dein Trainingsumfang der letzten 12 Wochen und dein bisheriger Plan an die Claude API
+        von Anthropic. Trainingsvorschläge, keine medizinische Beratung.
+    </p>
+</div>
+
+@code {
+    private readonly DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
+    private Profile _profile = new();
+    private Season? _season;
+    private bool _hasKey;
+    private bool _confirm;
+    private List<DayOverride> _overrides = [];
+    private int? _selected;
+
+    private PlanWeek Week => Planner.Plan!.Weeks.FirstOrDefault(w => w.Number == _selected)
+        ?? Planner.Plan.WeekOf(_today)
+        ?? (_today < Planner.Plan.StartDate ? Planner.Plan.Weeks[0] : Planner.Plan.Weeks[^1]);
+
+    /// <summary>Nur wenn für die Ziele wirklich eine Angabe fehlt.</summary>
+    private string? MissingHint => _profile.MaxHeartRate is null
+        ? "Für Pulsziele fehlt deine HFmax."
+        : Planner.Plan!.Sessions.Any(s => s is { IsFtpTest: true, Status: PlanSessionStatus.Completed }
+            && (!_profile.HasTestedFtp || _profile.FtpTestDate < s.Date))
+            ? "Für Wattziele fehlt das Ergebnis deines FTP-Tests."
+            : null;
+
+    private DayOverride? Selected(DateOnly date) => _overrides.FirstOrDefault(o => o.Date == date && o.AppliesTo(Planner.Plan));
+
+    private string Phase => (Planner.Plan!.WeekOf(_today) ?? Week).Phase;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Chat.Changed += Refresh;
+        _hasKey = Claude.HasKey;
+        _profile = await Store.LoadProfileAsync();
+        _season = await Seasons.LoadAsync();
+        await Planner.MatchAsync(Sync.Snapshot);
+        if (Planner.Plan is { } plan)
+        {
+            _overrides = await Days.LoadOverridesAsync(plan.StartDate, plan.EndDate);
+        }
+    }
+
+    private async Task GenerateAsync()
+    {
+        if (Planner.Plan is not null)
+        {
+            _confirm = true;
+            return;
+        }
+        await CreateAsync();
+    }
+
+    private async Task CreateAsync()
+    {
+        _confirm = false;
+        if (await Chat.CreatePlanAsync())
+        {
+            _selected = null;
+        }
+    }
+
+    /// <summary>Erst vergleichen, wenn die Woche begonnen hat und Daten daraus vorliegen können.</summary>
+    private WeekActual? Actual(PlanWeek week) =>
+        Sync.Snapshot is { } data && DateOnly.FromDateTime(data.FetchedAt) >= week.Start ? WeekActual.Of(data.Activities, week.Start) : null;
+
+    // Garmin liefert nicht für jede Einheit einen TSS.
+    private static string ActualTss(WeekActual actual) => actual.Tss is { } tss
+        ? $"TSS {tss}" + (actual.CountWithTss < actual.Count ? $" (für {actual.CountWithTss} von {actual.Count} Einheiten)" : "")
+        : "TSS nicht verfügbar";
+
+    private IEnumerable<SeasonEvent> EventsOf(PlanWeek week) => _season?.Events
+        .Where(e => e.Done is null && e.DateFrom <= week.End && e.DateTo >= week.Start) ?? [];
+
+    /// <summary>Fester Termin aus dem Profil, sofern ihn nicht schon eine Einheit zeigt.</summary>
+    private string Appointment(int day, List<PlanSession> sessions)
+    {
+        var text = _profile.Appointments.ElementAtOrDefault(day)?.Trim() ?? "";
+        return sessions.Any(s => text.Contains(Format.SportName(s.Sport), StringComparison.OrdinalIgnoreCase)) ? "" : text;
+    }
+
+    // Kommt aus einem anderen Thread, deshalb über InvokeAsync.
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Chat.Changed -= Refresh;
+}

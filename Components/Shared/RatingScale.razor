@@ -1,0 +1,21 @@
+<div class="rating-scale">
+    <span id="@_id">@Label</span>
+    <div role="group" aria-labelledby="@_id">
+        @for (var i = 1; i <= 5; i++)
+        {
+            var value = i;
+            <button type="button" aria-pressed="@(value == Value ? "true" : "false")" @onclick="() => SelectAsync(value)">@value</button>
+        }
+    </div>
+</div>
+
+@code {
+    private readonly string _id = $"scale-{Guid.NewGuid():N}";
+
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public int? Value { get; set; }
+    [Parameter] public EventCallback<int?> ValueChanged { get; set; }
+
+    // Ein zweiter Klick nimmt die Angabe zurück.
+    private Task SelectAsync(int value) => ValueChanged.InvokeAsync(value == Value ? null : value);
+}

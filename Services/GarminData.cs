@@ -3,7 +3,6 @@ namespace GarminDashboard.Services;
 /// <summary>Ein Abruf. Fehlende Werte sind null und werden nie geschätzt.</summary>
 public record GarminSnapshot(
     DateTime FetchedAt,
-    bool IsSampleData,
     IReadOnlyList<Night> Nights,
     IReadOnlyList<TrainingActivity> Activities)
 {
@@ -15,7 +14,8 @@ public record GarminSnapshot(
 
     public Night? LastNight => LastSevenNights.LastOrDefault();
 
-    public int? TrainingReadiness => LastNight?.TrainingReadiness;
+    /// <summary>Eigene Einschätzung von 0 bis 100, kein Garmin-Wert.</summary>
+    public int? Readiness => ReadinessEstimate.Calculate(LastNight, HrvAverage);
 
     public TrainingActivity? LastActivity => Activities.MaxBy(a => a.Start);
 
@@ -42,12 +42,31 @@ public record Night(DateOnly Date)
     public TimeSpan? Awake { get; init; }
     public int? RestlessMoments { get; init; }
     public int? SleepScore { get; init; }
+    /// <summary>Stress im Schlaf.</summary>
     public int? Stress { get; init; }
+
+    /// <summary>Stress über den ganzen Tag, am Morgen also noch unvollständig.</summary>
+    public int? DayStress { get; init; }
+
     public int? Hrv { get; init; }
+
+    /// <summary>Untergrenze des persönlichen Normalbereichs laut Garmin.</summary>
+    public int? HrvNormalFrom { get; init; }
+
+    /// <summary>Obergrenze des persönlichen Normalbereichs laut Garmin.</summary>
+    public int? HrvNormalTo { get; init; }
+
     public string? HrvStatus { get; init; }
     public int? BodyBatteryMorning { get; init; }
+
+    // Tageswerte wie in der Garmin-App, Stand der Synchronisation.
+    public int? BodyBatteryCurrent { get; init; }
     public int? BodyBatteryCharged { get; init; }
-    public int? TrainingReadiness { get; init; }
+    public int? BodyBatteryDrained { get; init; }
+
+    // Verbrauch des Tages in kcal, am laufenden Tag also noch unvollständig.
+    public int? ActiveCalories { get; init; }
+    public int? RestingCalories { get; init; }
 }
 
 public enum Sport { Strength, Swimming, Cycling, Running, Hiking, Badminton, Other }
@@ -60,6 +79,16 @@ public record TrainingActivity(string Id, DateTime Start, Sport Sport, string Na
     public int? AverageHeartRate { get; init; }
     public int? MaxHeartRate { get; init; }
     public int? Cadence { get; init; }
+
+    public double? IntensityFactor { get; init; }
+    public double? TrainingStressScore { get; init; }
+
+    /// <summary>Strecke in Metern.</summary>
+    public int? Distance { get; init; }
+
+    /// <summary>Verbrauch der Einheit in kcal.</summary>
+    public int? Calories { get; init; }
+
     public IReadOnlyList<Interval> Intervals { get; init; } = [];
 }
 

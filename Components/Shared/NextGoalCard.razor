@@ -1,0 +1,40 @@
+@inject SeasonStore Seasons
+
+@if (_goal is not null || _phase is not null)
+{
+    <section class="card next-goal">
+        <span class="icon-tile"><Icon Name="flag" /></span>
+        <div>
+            <h2>Nächstes Ziel</h2>
+            @if (_goal is { } goal)
+            {
+                <p>@goal.Name</p>
+                <p class="muted">@Format.EventDate(goal), @Format.Countdown(goal, _today)</p>
+            }
+            else
+            {
+                <p class="muted">Kein offenes Event.</p>
+            }
+            @if (_phase is { } phase)
+            {
+                <p class="muted">@(phase.From > _today ? $"Nächste Phase ab {phase.From:dd.MM.yyyy}" : "Phase"): @phase.Name</p>
+            }
+        </div>
+        <a href="saison">Zur Saison</a>
+    </section>
+}
+
+@code {
+    private readonly DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
+    private SeasonEvent? _goal;
+    private SeasonPhase? _phase;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await Seasons.LoadAsync() is { } season)
+        {
+            _goal = season.NextGoal(_today);
+            _phase = season.CurrentPhase(_today) ?? season.NextPhase(_today);
+        }
+    }
+}

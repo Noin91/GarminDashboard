@@ -6,9 +6,9 @@ namespace GarminDashboard.Persistence;
 /// <summary>Liest und schreibt die Garmin-Daten in SQLite.</summary>
 public class GarminStore(IDbContextFactory<GarminDbContext> contexts)
 {
-    private const int RecentCount = 14;
+    private const int RecentNights = 90;
 
-    /// <returns>Die jüngsten Daten oder null, wenn noch nie synchronisiert wurde.</returns>
+    /// <returns>Die jüngsten Nächte und alle Aktivitäten oder null, wenn noch nie synchronisiert wurde.</returns>
     public async Task<GarminSnapshot?> LoadAsync()
     {
         await using var db = await contexts.CreateDbContextAsync();
@@ -18,10 +18,10 @@ public class GarminStore(IDbContextFactory<GarminDbContext> contexts)
         }
 
         var nights = await db.Nights.AsNoTracking()
-            .OrderByDescending(n => n.Date).Take(RecentCount).ToListAsync();
+            .OrderByDescending(n => n.Date).Take(RecentNights).ToListAsync();
         var activities = await db.Activities.AsNoTracking()
-            .OrderByDescending(a => a.Start).Take(RecentCount).ToListAsync();
-        return new GarminSnapshot(state.FetchedAt, state.IsSampleData, nights, activities);
+            .OrderByDescending(a => a.Start).ToListAsync();
+        return new GarminSnapshot(state.FetchedAt, nights, activities);
     }
 
     /// <summary>Ergänzt neue und aktualisiert vorhandene Einträge. Ältere bleiben erhalten.</summary>
@@ -36,7 +36,7 @@ public class GarminStore(IDbContextFactory<GarminDbContext> contexts)
         {
             await UpsertAsync(db, activity, activity.Id);
         }
-        var state = new SyncState { FetchedAt = data.FetchedAt, IsSampleData = data.IsSampleData };
+        var state = new SyncState { FetchedAt = data.FetchedAt };
         await UpsertAsync(db, state, state.Id);
 
         // Ein einziges SaveChanges ist eine Transaktion: alles oder nichts.

@@ -16,11 +16,6 @@ public class ClaudeExportService
         void Line(string line = "") => text.Append(line).Append('\n');
 
         Line($"# Garmin-Daten vom {data.FetchedAt.ToString("dd.MM.yyyy, HH:mm", German)} Uhr");
-        if (data.IsSampleData)
-        {
-            Line();
-            Line("**Achtung: erfundene Beispieldaten, keine echten Messwerte.**");
-        }
 
         var night = data.LastNight;
         Line();
@@ -28,14 +23,17 @@ public class ClaudeExportService
         Line($"- Schlaf: {Time(night?.FellAsleep)} bis {Time(night?.WokeUp)}, Dauer {Span(night?.Duration)}");
         Line($"- Phasen: Tief {Span(night?.Deep)}, Leicht {Span(night?.Light)}, REM {Span(night?.Rem)}, Wach {Span(night?.Awake)}");
         Line($"- Unruhige Momente: {Number(night?.RestlessMoments)}");
-        Line($"- Sleep Score: {Number(night?.SleepScore)}, Stress: {Number(night?.Stress)}");
+        Line($"- Sleep Score: {Number(night?.SleepScore)}, Stress im Schlaf: {Number(night?.Stress)}");
 
         Line();
         Line("## Erholung");
         var average = data.HrvAverage is { } avg ? $"{avg.ToString("0", German)} ms" : Missing;
         Line($"- HFV: {Number(night?.Hrv, " ms")}, 7-Tage-Schnitt {average}, Status: {night?.HrvStatus ?? Missing}");
         Line($"- Body Battery morgens: {Number(night?.BodyBatteryMorning)}");
-        Line($"- Trainingsbereitschaft: {Number(data.TrainingReadiness)}");
+        Line($"- Body Battery bei Synchronisation: {Number(night?.BodyBatteryCurrent)}, "
+            + $"an dem Tag geladen: {Number(night?.BodyBatteryCharged)}, entladen: {Number(night?.BodyBatteryDrained)}");
+        Line($"- Kalorien an dem Tag bis zur Synchronisation: aktiv {Number(night?.ActiveCalories, " kcal")}, passiv {Number(night?.RestingCalories, " kcal")}");
+        Line($"- Bereitschaft (eigene Einschätzung der App, kein Garmin-Wert): {Number(data.Readiness, " von 100")}");
 
         Line();
         Line("## 7-Tage-Trend");
@@ -45,11 +43,11 @@ public class ClaudeExportService
         }
         else
         {
-            Line("| Nacht auf | Schlaf | HFV |");
-            Line("|---|---|---|");
+            Line("| Nacht auf | Schlaf | HFV | Tagesstress |");
+            Line("|---|---|---|---|");
             foreach (var n in data.LastSevenNights)
             {
-                Line($"| {Day(n.Date)} | {Span(n.Duration)} | {Number(n.Hrv, " ms")} |");
+                Line($"| {Day(n.Date)} | {Span(n.Duration)} | {Number(n.Hrv, " ms")} | {Number(n.DayStress)} |");
             }
         }
 

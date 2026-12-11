@@ -212,7 +212,7 @@ button.primary, button.primary:hover:not(:disabled) {
 }
 
 .metrics {
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 }
 
 .columns {
@@ -253,7 +253,7 @@ button.primary, button.primary:hover:not(:disabled) {
     margin-top: 0.5rem;
 }
 
-.recommendation .muted {
+.recommendation p.muted {
     font-size: var(--fs-body);
 }
 
@@ -278,6 +278,43 @@ button.primary, button.primary:hover:not(:disabled) {
     display: flex;
     align-items: center;
     gap: 0.5rem;
+}
+
+.clickable {
+    position: relative;
+}
+
+.clickable:hover {
+    background: var(--surface-raised);
+}
+
+.clickable:hover .icon-tile {
+    background: var(--surface-muted);
+}
+
+a.clickable {
+    color: inherit;
+    text-decoration: none;
+}
+
+button.card-toggle, button.card-toggle:hover:not(:disabled) {
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    letter-spacing: inherit;
+}
+
+.card-toggle::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-card);
+}
+
+.card-hint {
+    display: inline-flex;
+    margin-left: auto;
+    color: var(--text-muted);
 }
 
 .metric-value {
@@ -333,6 +370,18 @@ button.primary, button.primary:hover:not(:disabled) {
 .chart-value { fill: var(--text); text-anchor: middle; }
 .chart-axis  { fill: var(--text-subtle); text-anchor: middle; }
 
+/* Verlauf mit Werten beim Darüberfahren */
+.filter.chart-range {  margin: 0; gap: 0; }
+.chart-scale  { fill: var(--text-subtle); }
+.chart-cursor { stroke: var(--surface-muted); }
+.chart-axis.end { text-anchor: end; }
+.chart-tip    { fill: var(--text); text-anchor: middle; }
+.chart-tip.start { text-anchor: start; }
+.chart-tip.end   { text-anchor: end; }
+.chart-point > :not(.chart-hit) { visibility: hidden; pointer-events: none; }
+.chart-point:hover > *, .chart-point.last > .chart-dot,
+.chart:not(:hover) .chart-point.last > .chart-tip { visibility: visible; }
+
 /* Export */
 .copy-export {
     display: flex;
@@ -358,19 +407,48 @@ button.primary, button.primary:hover:not(:disabled) {
 }
 
 /* Training */
+.table-scroll {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 0.5rem 0.4rem;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    white-space: nowrap;
+}
+
+th {
+    color: var(--text-muted);
+    font-size: var(--fs-meta);
+    font-weight: var(--fw-regular);
+}
+
+td.name {
+    min-width: 8rem;
+    white-space: normal;
+}
+
+th.num, td.num {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+tbody tr:last-child td {
+    border-bottom: 0;
+}
+
 .page-note {
     margin-bottom: 1.5rem;
 }
 
 h1:has(+ .page-note) {
     margin-bottom: 0.5rem;
-}
-
-.workout-title {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 0.25rem 0;
 }
 
 summary {
@@ -415,7 +493,7 @@ summary {
 }
 
 /* Formulare */
-input[type="text"], input[type="password"] {
+input:not([type="checkbox"]), select, textarea {
     width: 100%;
     min-width: 0;
     padding: 0.5rem 0.75rem;
@@ -455,9 +533,67 @@ input::placeholder {
     gap: 0.5rem;
 }
 
-/* Trainingsplanung und Chat */
-.planning-list {
-    align-content: start;
+input:not([type="checkbox"]), select {
+    height: 2.375rem;
+}
+
+textarea {
+    display: block;
+    resize: vertical;
+}
+
+input[type="checkbox"] {
+    accent-color: var(--accent);
+}
+
+.fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    align-items: end;
+    gap: 0.75rem 1rem;
+    margin: 0.75rem 0;
+}
+
+.fields label {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--text-muted);
+}
+
+.field-title {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-size: var(--fs-title);
+    font-weight: var(--fw-title);
+}
+
+.checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin-top: 0.75rem;
+}
+
+.checks label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: var(--fs-body);
+}
+
+.week > .fields + .fields {
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+}
+
+.button-row > span {
+    align-self: center;
+}
+
+/* Chat */
+button.primary:disabled {
+    background: var(--surface-muted);
+    color: var(--text-muted);
 }
 
 .chat {
@@ -510,4 +646,257 @@ input::placeholder {
     .chat {
         position: static;
     }
+}
+
+/* Saison */
+.next-goal, .season-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.next-goal > div, .season-item > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.season-item input[type="checkbox"] {
+    margin: 0.25rem 0 0;
+}
+
+.season-list {
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.season-list li {
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--border);
+}
+
+.badge.priority-a {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+}
+
+.subdued {
+    color: var(--text-muted);
+}
+
+.season-editor .check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.375rem;
+    margin: 0;
+}
+
+.season-import {
+    margin-top: 1rem;
+}
+
+.season-import input {
+    height: auto;
+    margin-bottom: 0.5rem;
+}
+
+.progress {
+    display: block;
+    width: 100%;
+    max-width: 20rem;
+    height: 6px;
+    margin-top: 0.5rem;
+}
+
+.phase-bar         { fill: var(--surface-muted); }
+.phase-bar.current { fill: var(--accent-soft); stroke: var(--accent); }
+.phase-label       { fill: var(--text); }
+.phase-label.end   { text-anchor: end; }
+.phase-today       { stroke: var(--accent); stroke-width: 2; }
+
+/* Trainingsplan über zwölf Wochen */
+.week-bars {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 0.25rem;
+    margin-top: 1rem;
+}
+
+.week-bars button {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+    padding: 0.5rem 0.15rem;
+    font-size: var(--fs-meta);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.week-bars button[aria-pressed="true"] {
+    background: var(--surface-raised);
+    color: var(--text);
+}
+
+.week-bars svg {
+    width: 100%;
+    height: 96px;
+    overflow: visible;
+}
+
+.week-bars .marker {
+    min-height: 1.2em;
+    color: var(--accent-text);
+    line-height: 1.2;
+}
+
+.plan-bar          { fill: var(--surface-muted); stroke: var(--surface-muted); }
+.plan-bar.current  { fill: var(--accent); stroke: var(--accent); }
+.plan-bar.recovery { fill: transparent; stroke: var(--text-muted); stroke-dasharray: 4 3; }
+.plan-bar.recovery.current { stroke: var(--accent); }
+
+.plan-day {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--border);
+}
+
+.plan-day.today > p {
+    color: var(--accent-text);
+}
+
+.plan-week-facts {
+    margin: 0.75rem 0;
+}
+
+.session {
+    padding: 0.5rem 0.75rem;
+    border-left: 2px solid var(--border);
+}
+
+.session + .session {
+    margin-top: 0.5rem;
+}
+
+.session.key {
+    border-left-color: var(--accent);
+}
+
+.session summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    margin: 0;
+    color: var(--text);
+    list-style: none;
+}
+
+.session summary::-webkit-details-marker {
+    display: none;
+}
+
+.session summary .badge {
+    margin-left: auto;
+}
+
+.session-body {
+    margin-top: 0.75rem;
+}
+
+.tabs {
+    display: flex;
+    gap: 1.25rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.tabs a {
+    padding: 0.5rem 0;
+    color: var(--text-muted);
+    text-decoration: none;
+}
+
+.tabs a.active {
+    border-bottom: 2px solid var(--accent);
+    color: var(--text);
+    font-weight: var(--fw-medium);
+}
+
+/* Trainingstag */
+.day-nav {
+    display: flex;
+    gap: 1.25rem;
+    margin-top: 0.25rem;
+}
+
+.day-side {
+    align-content: start;
+}
+
+.day-side label {
+    display: block;
+    margin: 0.75rem 0 0.25rem;
+    color: var(--text-muted);
+}
+
+.day-values .facts {
+    grid-template-columns: auto 1fr;
+}
+
+.day-values .facts + h2, .day-values p + h2 {
+    margin-top: 1.25rem;
+}
+
+.day-side .session, .week-impact {
+    margin-top: 0.75rem;
+}
+
+.day-side .session .icon {
+    vertical-align: middle;
+}
+
+.day-option.selected {
+    border-color: var(--accent);
+}
+
+.rating-scale {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    margin-top: 0.5rem;
+}
+
+.rating-scale > div {
+    display: flex;
+    gap: 0.25rem;
+}
+
+.rating-scale button {
+    padding: 0.35rem 0.8rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.rating-scale button[aria-pressed="true"] {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+}
+
+.plan-override {
+    margin-top: 0.5rem;
+    font-size: var(--fs-meta);
+}
+
+.plan-day > p a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.plan-day > p a:hover {
+    text-decoration: underline;
 }

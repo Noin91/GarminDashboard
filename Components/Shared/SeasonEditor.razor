@@ -1,0 +1,106 @@
+@using System.Globalization
+
+<form class="season-editor" @onsubmit="SaveAsync">
+    <div class="fields">
+        @switch (Item)
+        {
+            case SeasonPhase p:
+                <label>Name<input type="text" maxlength="200" @bind="p.Name" /></label>
+                <label>Von<input type="date" @bind="p.From" /></label>
+                <label>Bis<input type="date" @bind="p.To" /></label>
+                <label>Fokus<input type="text" maxlength="1000" @bind="p.Focus" /></label>
+                break;
+            case SeasonEvent e:
+                <label>Name<input type="text" maxlength="200" @bind="e.Name" /></label>
+                <label>
+                    Typ
+                    <select @bind="e.Type">
+                        @foreach (var type in Enum.GetValues<EventType>())
+                        {
+                            <option value="@type">@Format.EventTypeName(type)</option>
+                        }
+                    </select>
+                </label>
+                <label>
+                    Priorität
+                    <select @bind="e.Priority">
+                        @foreach (var priority in Enum.GetValues<EventPriority>())
+                        {
+                            <option value="@priority">@priority</option>
+                        }
+                    </select>
+                </label>
+                <label>Frühestens<input type="date" @bind="e.DateFrom" /></label>
+                <label>Spätestens<input type="date" @bind="e.DateTo" /></label>
+                <label>
+                    Datum genau auf
+                    <select @bind="e.DatePrecision">
+                        @foreach (var precision in Enum.GetValues<DatePrecision>())
+                        {
+                            <option value="@precision">@Format.PrecisionName(precision)</option>
+                        }
+                    </select>
+                </label>
+                <label>Distanz in km<input type="number" min="0" step="any" @bind="e.DistanceKm" /></label>
+                <label>Höhenmeter<input type="number" min="0" step="any" @bind="e.ElevationM" /></label>
+                <label>Veranstalter<input type="text" maxlength="200" @bind="e.Organizer" /></label>
+                <label>Notizen<input type="text" maxlength="1000" @bind="e.Notes" /></label>
+                <label>Erledigt am<input type="date" @bind="e.Done" /></label>
+                <label class="check"><input type="checkbox" @bind="e.Optional" /> Optional</label>
+                break;
+            case SeasonTarget t:
+                <label>Bezeichnung<input type="text" maxlength="200" @bind="t.Label" /></label>
+                <label>Ausgangswert<input type="number" step="any" @bind="t.Start" /></label>
+                <label>Aktuell<input type="number" step="any" @bind="t.Current" /></label>
+                <label>Ziel mindestens<input type="number" step="any" @bind="t.GoalMin" /></label>
+                <label>Ziel höchstens<input type="number" step="any" @bind="t.GoalMax" /></label>
+                <label>Bis<input type="date" @bind="t.ByDate" /></label>
+                break;
+            case SeasonRule r:
+                <label>Text<input type="text" maxlength="1000" @bind="r.Text" /></label>
+                <label>
+                    Wochentag
+                    <select @bind="r.Weekday">
+                        <option value="">–</option>
+                        @foreach (var day in Enum.GetValues<DayOfWeek>())
+                        {
+                            <option value="@day">@CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(day)</option>
+                        }
+                    </select>
+                </label>
+                <label>Anteil locker (0 bis 1)<input type="number" min="0" max="1" step="any" @bind="r.EasyShare" /></label>
+                <label>Schwelle<input type="number" min="0" max="100" step="any" @bind="r.Threshold" /></label>
+                break;
+        }
+    </div>
+    @foreach (var problem in _problems)
+    {
+        <p role="alert" class="error">@problem</p>
+    }
+    <div class="button-row">
+        <button type="submit">Speichern</button>
+        <button type="button" @onclick="OnCancel">Abbrechen</button>
+        @if (Item.Id != 0)
+        {
+            <button type="button" @onclick="OnDelete">Löschen</button>
+        }
+    </div>
+</form>
+
+@code {
+    private List<string> _problems = [];
+
+    [Parameter, EditorRequired] public SeasonItem Item { get; set; } = default!;
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+    [Parameter] public EventCallback OnDelete { get; set; }
+
+    private async Task SaveAsync()
+    {
+        _problems = [.. SeasonCheck.Problems(Item)];
+        if (_problems.Count == 0)
+        {
+            await OnSave.InvokeAsync();
+        }
+    }
+}

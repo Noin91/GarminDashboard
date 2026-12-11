@@ -1,52 +1,43 @@
 @implements IDisposable
 @inject CoachChat Chat
-@inject ApiKeyStore Keys
-@inject SyncService Sync
 
 <section class="card chat">
-    <div class="card-header">
-        <h2>Chat mit Claude</h2>
-        @if (Chat.Turns.Count > 0)
-        {
-            <button type="button" disabled="@Chat.IsBusy" @onclick="Chat.Clear">Neuer Chat</button>
-        }
+    <h2>Chat mit Claude</h2>
+
+    <div class="chat-log">
+        <div class="chat-turns" role="log" aria-label="Chatverlauf" aria-busy="@(IsBusy ? "true" : "false")">
+            @{
+                var turns = Chat.Turns(Date);
+            }
+            @if (turns.Count == 0)
+            {
+                <p class="muted">Besprich dein Training, zum Beispiel: „Ich habe nur 45 Minuten“ oder „Geht heute auch Laufen?“</p>
+            }
+            @for (var i = 0; i < turns.Count; i++)
+            {
+                var turn = turns[i];
+                <div class="@(turn.FromUser ? "bubble bubble-user" : "bubble")">
+                    <p class="muted">@(turn.FromUser ? "Du" : "Claude")</p>
+                    @if (turn.Text.Length > 0)
+                    {
+                        <div class="bubble-text">@turn.Text</div>
+                    }
+                    @if (IsBusy && i == turns.Count - 1)
+                    {
+                        <p class="muted">@Chat.Activity</p>
+                    }
+                </div>
+            }
+        </div>
     </div>
 
-    @if (!_hasKey)
+    @if (Chat.Notice(Date) is { } notice)
     {
-        <p class="muted">Zum Chatten fehlt noch dein Claude-API-Key. <a href="einstellungen">Zu den Einstellungen</a></p>
+        <p role="alert" class="error">@notice</p>
     }
-    else
+
+    @if (!ReadOnly)
     {
-        @if (Sync.Snapshot is null)
-        {
-            <div class="muted">
-                <p>Claude kennt deinen Trainingsplan, aber noch keine Garmin-Werte.</p>
-                <SyncButton OnSynced="Refresh" />
-            </div>
-        }
-
-        <div class="chat-log">
-            <div class="chat-turns" role="log" aria-label="Chatverlauf" aria-busy="@(Chat.IsBusy ? "true" : "false")">
-                @if (Chat.Turns.Count == 0)
-                {
-                    <p class="muted">Frag zum Beispiel: „Was soll ich heute trainieren?“</p>
-                }
-                @foreach (var turn in Chat.Turns)
-                {
-                    <div class="@(turn.FromUser ? "bubble bubble-user" : "bubble")">
-                        <p class="muted">@(turn.FromUser ? "Du" : "Claude")</p>
-                        <div class="bubble-text">@(turn.Text.Length > 0 ? turn.Text : "Denkt nach …")</div>
-                    </div>
-                }
-            </div>
-        </div>
-
-        @if (Chat.Notice is not null)
-        {
-            <p role="alert" class="error">@Chat.Notice</p>
-        }
-
         <form class="chat-form" @onsubmit="SendAsync">
             <input type="text" aria-label="Nachricht an Claude" placeholder="Nachricht an Claude" maxlength="2000"
                    autocomplete="off" @bind="_draft" @bind:event="oninput" />
@@ -54,22 +45,24 @@
                 <Icon Name="send" /> Senden
             </button>
         </form>
-        @if (Chat.TokensUsed > 0)
-        {
-            <p class="muted small">Verbrauch seit dem Laden der Seite: @Chat.TokensUsed.ToString("N0") Tokens</p>
-        }
     }
 </section>
 
 @code {
-    private readonly CancellationTokenSource _leaving = new();
     private string _draft = "";
-    private bool _hasKey;
 
-    protected override void OnInitialized() => _hasKey = Keys.Read() is not null;
+    [Parameter, EditorRequired] public DateOnly Date { get; set; }
 
-    // Leerer Handler: Nach dem Ereignis zeichnet Blazor die Seite neu.
-    private static void Refresh() { }
+    /// <summary>Vergangene Tage lassen sich nur noch nachlesen.</summary>
+    [Parameter] public bool ReadOnly { get; set; }
+
+    private bool IsBusy => Chat.IsBusy && Chat.BusyDate == Date;
+
+    protected override void OnInitialized() => Chat.Changed += Refresh;
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Chat.Changed -= Refresh;
 
     private async Task SendAsync()
     {
@@ -80,17 +73,10 @@
         }
 
         _draft = "";
-        var sent = await Chat.SendAsync(text, StateHasChanged, _leaving.Token);
-        if (!sent && _draft.Length == 0)
+        if (!await Chat.SendAsync(Date, text) && _draft.Length == 0)
         {
             // Nicht beantwortet: Text zum erneuten Senden zurückgeben.
             _draft = text;
         }
-    }
-
-    public void Dispose()
-    {
-        _leaving.Cancel();
-        _leaving.Dispose();
     }
 }

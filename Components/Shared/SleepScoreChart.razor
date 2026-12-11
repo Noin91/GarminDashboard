@@ -1,0 +1,102 @@
+@using System.Globalization
+
+<section class="card" id="sleep-score" aria-label="Verlauf Sleep Score">
+    <div class="card-header">
+        <h2>Verlauf Sleep Score</h2>
+        <div class="filter chart-range">
+            @foreach (var days in Ranges)
+            {
+                <button type="button" aria-pressed="@(days == _days ? "true" : "false")" @onclick="() => Select(days)">@days Tage</button>
+            }
+        </div>
+    </div>
+    @if (_points.Count == 0)
+    {
+        <p class="muted">In diesem Zeitraum gibt es keinen Sleep Score.</p>
+    }
+    else
+    {
+        <p class="muted">Ø @_points.Average(p => p.Score).ToString("0") · niedrigster @_points.Min(p => p.Score) · höchster @_points.Max(p => p.Score)</p>
+        @* Waagerecht in Prozent, damit der Text nicht mitskaliert. *@
+        <svg class="chart" width="100%" height="220" role="img" aria-label="@Description">
+            @foreach (var value in _grid)
+            {
+                <g>
+                    <line class="chart-base" x1="0" y1="@N(Y(value))" x2="100%" y2="@N(Y(value))" />
+                    <text x="0" y="@N(Y(value) - 4)" class="chart-scale">@value</text>
+                </g>
+            }
+            @foreach (var (from, to) in _points.Zip(_points.Skip(1)))
+            {
+                @* Fehlt eine Nacht, bleibt die Linie unterbrochen. *@
+                @if (to.Date == from.Date.AddDays(1))
+                {
+                    <line class="chart-line" x1="@P(X(from.Date))" y1="@N(Y(from.Score))" x2="@P(X(to.Date))" y2="@N(Y(to.Score))" />
+                }
+            }
+            @foreach (var date in _axis)
+            {
+                <g><text x="@(date == _end ? "100%" : P(X(date)))" y="214" class="chart-axis @(date == _end ? "end" : null)">@date.ToString("dd.MM.")</text></g>
+            }
+            @foreach (var p in _points)
+            {
+                <g class="@(p == _points[^1] ? "chart-point last" : "chart-point")">
+                    <rect class="chart-hit" x="@P(X(p.Date) - Step / 2)" y="0" width="@P(Step)" height="220" />
+                    <line class="chart-cursor" x1="@P(X(p.Date))" y1="@N(Top)" x2="@P(X(p.Date))" y2="@N(Bottom)" />
+                    <circle class="chart-dot" cx="@P(X(p.Date))" cy="@N(Y(p.Score))" r="4" />
+                    <text x="@P(X(p.Date))" y="12" class="chart-tip @Anchor(p.Date)">@p.Date.ToString("ddd dd.MM."): @p.Score</text>
+                </g>
+            }
+        </svg>
+    }
+</section>
+
+@code {
+    private const double Top = 28, Bottom = 192, Left = 6, Right = 97;
+    private static readonly int[] Ranges = [7, 30, 90];
+
+    private record Point(DateOnly Date, int Score);
+
+    private int _days = 30;
+    private int _floor;
+    private DateOnly _end;
+    private List<Point> _points = [];
+    private List<int> _grid = [];
+    private List<DateOnly> _axis = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<Night> Nights { get; set; } = [];
+
+    private double Step => (Right - Left) / (_days - 1);
+
+    private string Description => $"Sleep Score der letzten {_days} Tage: "
+        + string.Join("; ", _points.Select(p => $"{p.Date:dd.MM.} {p.Score}"));
+
+    protected override void OnParametersSet() => Select(_days);
+
+    private void Select(int days)
+    {
+        _days = days;
+        _end = Nights.Count > 0 ? Nights.Max(n => n.Date) : DateOnly.FromDateTime(DateTime.Now);
+        _points = Nights.Where(n => n.Date > _end.AddDays(-days) && n.SleepScore is not null)
+            .OrderBy(n => n.Date).Select(n => new Point(n.Date, n.SleepScore!.Value)).ToList();
+
+        // Skala bis 100, unten auf Zwanziger gerundet.
+        _floor = _points.Count > 0 ? Math.Min(60, _points.Min(p => p.Score) / 20 * 20) : 0;
+        _grid = Enumerable.Range(0, (100 - _floor) / 20 + 1).Select(i => _floor + i * 20).ToList();
+
+        // In der Woche jeder Tag, sonst nur einige, damit sich nichts überlappt.
+        var labels = days == 7 ? 7 : 5;
+        _axis = Enumerable.Range(0, labels)
+            .Select(i => _end.AddDays(-(int)Math.Round((days - 1.0) * i / (labels - 1)))).ToList();
+    }
+
+    private double X(DateOnly date) => Right - (_end.DayNumber - date.DayNumber) * Step;
+    private double Y(int score) => Bottom - (double)(score - _floor) / (100 - _floor) * (Bottom - Top);
+
+    // Am Rand zur Mitte hin ausrichten, damit nichts abgeschnitten wird.
+    private string Anchor(DateOnly date) => X(date) switch { < 20 => "start", > 80 => "end", _ => "" };
+
+    // SVG verlangt einen Punkt als Dezimaltrenner.
+    private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+    private static string P(double value) => N(value) + "%";
+}

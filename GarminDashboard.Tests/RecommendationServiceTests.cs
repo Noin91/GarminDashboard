@@ -37,7 +37,7 @@ public class RecommendationServiceTests
         var result = _service.Get(null, hrv, 50, sleep);
 
         Assert.Equal(expected, result.Rating);
-        Assert.StartsWith("Ohne Trainingsbereitschaft", result.Reason);
+        Assert.StartsWith("Eigene Einschätzung nur aus", result.Reason);
     }
 
     [Fact]

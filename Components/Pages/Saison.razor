@@ -1,0 +1,365 @@
+@page "/saison"
+@using System.Globalization
+@inject SeasonStore Store
+
+<PageTitle>Saison</PageTitle>
+
+<header class="page-header">
+    <div>
+        <h1>Saison</h1>
+        @if (_season?.Motto is { Length: > 0 } motto)
+        {
+            <p class="muted">@motto</p>
+        }
+    </div>
+    @if (_season is not null)
+    {
+        <a href="saison/export" download>Als JSON exportieren</a>
+    }
+</header>
+
+@foreach (var error in _errors)
+{
+    <p role="alert" class="error">@error</p>
+}
+<p role="status" class="muted">@_status</p>
+
+@if (_pending is { } pending)
+{
+    <section class="card">
+        <h2>Saisonplan ersetzen?</h2>
+        <p>Die Datei enthält @pending.Phases.Count Phasen und @pending.Events.Count Events. Der bisherige Plan samt Änderungen geht verloren.</p>
+        <div class="button-row">
+            <button type="button" @onclick="() => ReplaceAsync(pending)">Ersetzen</button>
+            <button type="button" @onclick="() => _pending = null">Abbrechen</button>
+        </div>
+    </section>
+}
+
+@if (_loaded)
+{
+    @if (_season is not { } season)
+    {
+        <EmptyState IconName="flag" Title="Noch kein Saisonplan">
+            <p>Importiere eine JSON-Datei oder beginne mit einem leeren Plan.</p>
+            <button type="button" @onclick="() => ReplaceAsync(new Season())">Leeren Plan anlegen</button>
+        </EmptyState>
+    }
+    else
+    {
+        <div class="stack">
+            @if (season.NextMainGoal(_today) is { } main)
+            {
+                <section class="card">
+                    <h2>Nächstes A-Event</h2>
+                    <p class="metric-value">@Format.Countdown(main, _today)</p>
+                    <p>@main.Name</p>
+                    <p class="muted">@Format.EventDate(main)</p>
+                </section>
+            }
+
+            <section class="card">
+                <div class="card-header">
+                    <h2>Phasen</h2>
+                    <button type="button" @onclick="() => Edit(new SeasonPhase { From = _today, To = _today.AddMonths(1) })">Phase hinzufügen</button>
+                </div>
+                @if (season.Phases.Count > 0)
+                {
+                    <SeasonTimeline Phases="season.Phases" Today="_today" />
+                }
+                <ul class="season-list">
+                    @foreach (var phase in season.Phases)
+                    {
+                        <li @key="phase.Id">
+                            @if (IsEditing(phase))
+                            {
+                                @Editor
+                            }
+                            else
+                            {
+                                <div class="season-item">
+                                    <div>
+                                        <p>@phase.Name</p>
+                                        <p class="muted">@phase.From.ToString("dd.MM.yyyy") bis @phase.To.ToString("dd.MM.yyyy")</p>
+                                        <p class="muted">@phase.Focus</p>
+                                    </div>
+                                    <button type="button" aria-label="@phase.Name bearbeiten" @onclick="() => Edit(phase)">Bearbeiten</button>
+                                </div>
+                            }
+                        </li>
+                    }
+                    @if (_draft is SeasonPhase { Id: 0 })
+                    {
+                        <li>@Editor</li>
+                    }
+                </ul>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <h2>Events</h2>
+                    <button type="button" @onclick="() => Edit(new SeasonEvent { DateFrom = _today, DateTo = _today })">Event hinzufügen</button>
+                </div>
+                <ul class="season-list">
+                    @foreach (var e in season.Events)
+                    {
+                        <li @key="e.Id">
+                            @if (IsEditing(e))
+                            {
+                                @Editor
+                            }
+                            else
+                            {
+                                <div class="season-item">
+                                    <input type="checkbox" aria-label="@e.Name erledigt" checked="@(e.Done is not null)"
+                                           @onchange="change => SetDoneAsync(e, change.Value is true)" />
+                                    <span class="badge @(e.Priority == EventPriority.A ? "priority-a" : "rating-unknown")">@e.Priority</span>
+                                    <div>
+                                        <p class="@(e.Optional || e.Done is not null ? "subdued" : null)">
+                                            @e.Name
+                                            @if (e.Optional)
+                                            {
+                                                <span class="small">&nbsp;(optional)</span>
+                                            }
+                                        </p>
+                                        <p class="muted">@Details(e)</p>
+                                        <p class="muted">@e.Notes</p>
+                                    </div>
+                                    <button type="button" aria-label="@e.Name bearbeiten" @onclick="() => Edit(e)">Bearbeiten</button>
+                                </div>
+                            }
+                        </li>
+                    }
+                    @if (_draft is SeasonEvent { Id: 0 })
+                    {
+                        <li>@Editor</li>
+                    }
+                </ul>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <h2>Kennzahlen</h2>
+                    <button type="button" @onclick="() => Edit(new SeasonTarget())">Kennzahl hinzufügen</button>
+                </div>
+                <ul class="season-list">
+                    @foreach (var target in season.Targets)
+                    {
+                        <li @key="target.Id">
+                            @if (IsEditing(target))
+                            {
+                                @Editor
+                            }
+                            else
+                            {
+                                <div class="season-item">
+                                    <div>
+                                        <p>@target.Label</p>
+                                        <p class="muted">@TargetText(target)</p>
+                                        @if (target.Progress is { } progress)
+                                        {
+                                            <svg class="progress" role="img" aria-label="@($"Fortschritt {progress:P0}")">
+                                                <rect class="chart-bar" width="100%" height="100%" rx="3" />
+                                                <rect class="chart-bar-active" width="@((progress * 100).ToString("0", CultureInfo.InvariantCulture))%" height="100%" rx="3" />
+                                            </svg>
+                                        }
+                                    </div>
+                                    <button type="button" aria-label="@target.Label bearbeiten" @onclick="() => Edit(target)">Bearbeiten</button>
+                                </div>
+                            }
+                        </li>
+                    }
+                    @if (_draft is SeasonTarget { Id: 0 })
+                    {
+                        <li>@Editor</li>
+                    }
+                </ul>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <h2>Regeln</h2>
+                    <button type="button" @onclick="() => Edit(new SeasonRule())">Regel hinzufügen</button>
+                </div>
+                <ul class="season-list">
+                    @foreach (var rule in season.Rules)
+                    {
+                        <li @key="rule.Id">
+                            @if (IsEditing(rule))
+                            {
+                                @Editor
+                            }
+                            else
+                            {
+                                <div class="season-item">
+                                    <div>
+                                        <p>@rule.Text</p>
+                                        <p class="muted">@RuleText(rule)</p>
+                                    </div>
+                                    <button type="button" aria-label="Regel „@rule.Text“ bearbeiten" @onclick="() => Edit(rule)">Bearbeiten</button>
+                                </div>
+                            }
+                        </li>
+                    }
+                    @if (_draft is SeasonRule { Id: 0 })
+                    {
+                        <li>@Editor</li>
+                    }
+                </ul>
+            </section>
+
+            <section class="card">
+                <label for="motto"><span class="field-title">Motto</span></label>
+                <input id="motto" type="text" maxlength="1000" autocomplete="off" value="@season.Motto" @onchange="SaveMottoAsync" />
+            </section>
+        </div>
+    }
+
+    <section class="card season-import">
+        <label for="saison-datei"><span class="field-title">Saisonplan importieren</span></label>
+        <InputFile id="saison-datei" accept=".json,application/json" OnChange="ImportAsync" />
+        <p class="muted">
+            Die Datei bleibt auf diesem Mac. Phase, Events, Kennzahlen und Regeln gehen beim Planen und Chatten
+            an die Claude API von Anthropic.
+        </p>
+    </section>
+}
+
+@code {
+    private readonly DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
+    private Season? _season;
+    private Season? _pending;
+    private SeasonItem? _draft;
+    private IReadOnlyList<string> _errors = [];
+    private string? _status;
+    private bool _loaded;
+
+    private RenderFragment Editor => @<SeasonEditor Item="_draft!" OnSave="SaveDraftAsync" OnCancel="() => _draft = null" OnDelete="DeleteDraftAsync" />;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _season = await Store.LoadAsync();
+        _loaded = true;
+    }
+
+    private void Edit(SeasonItem item)
+    {
+        _draft = item.Copy();
+        _draft.SeasonId = _season!.Id;
+    }
+
+    private bool IsEditing(SeasonItem item) => _draft?.GetType() == item.GetType() && _draft.Id == item.Id;
+
+    private Task SaveDraftAsync() => ChangeAsync(() => Store.SaveAsync(_draft!));
+
+    private Task DeleteDraftAsync() => ChangeAsync(() => Store.DeleteAsync(_draft!));
+
+    private async Task SetDoneAsync(SeasonEvent e, bool done)
+    {
+        var changed = (SeasonEvent)e.Copy();
+        changed.Done = done ? _today : null;
+        await ChangeAsync(() => Store.SaveAsync(changed), closeEditor: false);
+    }
+
+    private Task SaveMottoAsync(ChangeEventArgs change) =>
+        ChangeAsync(() => Store.SaveMottoAsync(_season!.Id, change.Value?.ToString()?.Trim() ?? ""), closeEditor: false);
+
+    private async Task ReplaceAsync(Season season)
+    {
+        _pending = null;
+        await ChangeAsync(() => Store.ReplaceAsync(season));
+    }
+
+    private async Task ImportAsync(InputFileChangeEventArgs args)
+    {
+        _errors = [];
+        _status = null;
+        _pending = null;
+        if (args.File.Size > SeasonFile.MaxBytes)
+        {
+            _errors = ["Die Datei ist zu groß. Erlaubt ist höchstens 1 MB."];
+            return;
+        }
+
+        string json;
+        try
+        {
+            using var reader = new StreamReader(args.File.OpenReadStream(SeasonFile.MaxBytes));
+            json = await reader.ReadToEndAsync();
+        }
+        catch (Exception e) when (e is IOException or JSException)
+        {
+            _errors = ["Die Datei ließ sich nicht lesen."];
+            return;
+        }
+
+        var (season, errors) = SeasonFile.Parse(json);
+        if (season is null)
+        {
+            _errors = ["Nicht importiert, der bisherige Stand bleibt. Bitte korrigiere die Datei:", .. errors];
+        }
+        else if (_season is null)
+        {
+            await ReplaceAsync(season);
+        }
+        else
+        {
+            _pending = season;
+        }
+    }
+
+    private async Task ChangeAsync(Func<Task> change, bool closeEditor = true)
+    {
+        _errors = [];
+        _status = null;
+        try
+        {
+            await change();
+            _season = await Store.LoadAsync();
+            _status = "Gespeichert.";
+            if (closeEditor)
+            {
+                _draft = null;
+            }
+        }
+        catch (Exception e) when (e is Microsoft.EntityFrameworkCore.DbUpdateException or System.Data.Common.DbException)
+        {
+            _errors = ["Die Änderung ließ sich nicht speichern."];
+        }
+    }
+
+    private string Details(SeasonEvent e) => string.Join(" · ", new[]
+    {
+        Format.EventDate(e),
+        e.Done is { } done ? $"erledigt am {done:dd.MM.yyyy}" : e.DateTo < _today ? "vorbei" : Format.Countdown(e, _today),
+        Format.EventTypeName(e.Type),
+        e.DistanceKm is { } km ? $"{km:N0} km" : null,
+        e.ElevationM is { } m ? $"{m:N0} Hm" : null,
+        e.Organizer
+    }.Where(part => !string.IsNullOrEmpty(part)));
+
+    private static string TargetText(SeasonTarget t)
+    {
+        var goal = (t.GoalMin, t.GoalMax) switch
+        {
+            ({ } min, { } max) => $"Ziel {min:0.#} bis {max:0.#}",
+            ({ } min, null) => $"Ziel mindestens {min:0.#}",
+            (null, { } max) => $"Ziel höchstens {max:0.#}",
+            _ => null
+        };
+        return string.Join(" · ", new[]
+        {
+            t.Current is { } current ? $"Aktuell {current:0.#}" : null,
+            goal,
+            t.ByDate is { } by ? $"bis {by:dd.MM.yyyy}" : null,
+            t.Progress is { } progress ? $"Fortschritt {progress:P0}" : null
+        }.Where(part => part is not null));
+    }
+
+    private static string RuleText(SeasonRule r) => string.Join(" · ", new[]
+    {
+        r.Weekday is { } day ? CultureInfo.CurrentCulture.DateTimeFormat.GetDayName(day) : null,
+        r.EasyShare is { } share ? $"{share:P0} locker" : null,
+        r.Threshold is { } threshold ? $"Schwelle {threshold:0.#}" : null
+    }.Where(part => part is not null));
+}

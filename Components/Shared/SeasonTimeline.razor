@@ -1,0 +1,40 @@
+@using System.Globalization
+
+@* Positionen in Prozent: So passt sich das SVG an, ohne dass der Text mitskaliert. *@
+<svg class="chart" height="@(Phases.Count * RowHeight)" role="img" aria-label="Zeitleiste der Phasen">
+    @for (var i = 0; i < Phases.Count; i++)
+    {
+        var phase = Phases[i];
+        var y = i * RowHeight;
+        var left = Percent(phase.From);
+        var right = Percent(phase.To.AddDays(1));
+        var alignEnd = left > 60;
+        <g>
+        <rect class="@(IsCurrent(phase) ? "phase-bar current" : "phase-bar")" x="@Text(left)" y="@y"
+              width="@Text(right - left)" height="@(RowHeight - 6)" rx="6" />
+        <text class="phase-label @(alignEnd ? "end" : null)" x="@Text(alignEnd ? right : left)" dx="@(alignEnd ? -10 : 10)"
+              y="@(y + 19)">@phase.Name · @phase.From.ToString("MMM yy") bis @phase.To.ToString("MMM yy")</text>
+        </g>
+    }
+    @if (Today >= Start && Today < End)
+    {
+        <line class="phase-today" x1="@Text(Percent(Today))" x2="@Text(Percent(Today))" y1="0" y2="@(Phases.Count * RowHeight)" />
+    }
+</svg>
+
+@code {
+    private const int RowHeight = 34;
+
+    [Parameter, EditorRequired] public IReadOnlyList<SeasonPhase> Phases { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    private DateOnly Start => Phases.Min(p => p.From);
+    private DateOnly End => Phases.Max(p => p.To).AddDays(1);
+
+    private bool IsCurrent(SeasonPhase phase) => phase.From <= Today && phase.To >= Today;
+
+    private double Percent(DateOnly date) =>
+        100.0 * (date.DayNumber - Start.DayNumber) / (End.DayNumber - Start.DayNumber);
+
+    private static string Text(double percent) => percent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+}

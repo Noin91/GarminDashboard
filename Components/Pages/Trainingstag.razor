@@ -1,0 +1,250 @@
+@page "/tag"
+@page "/tag/{Datum}"
+@using System.Data.Common
+@using System.Globalization
+@using Microsoft.EntityFrameworkCore
+@implements IDisposable
+@inject TrainingPlanner Planner
+@inject CoachChat Chat
+@inject ClaudeService Claude
+@inject DayStore Days
+@inject SyncService Sync
+
+<PageTitle>Trainingstag</PageTitle>
+
+@if (_date is not { } date)
+{
+    <h1>Trainingstag</h1>
+    <p>Dieses Datum gibt es nicht. <a href="tag">Zum heutigen Tag</a></p>
+}
+else
+{
+    <header class="page-header">
+        <div>
+            <h1>@date.ToString("dddd, d. MMMM yyyy")</h1>
+            <nav class="day-nav" aria-label="Tage">
+                <a href="@Link(date.AddDays(-1))" aria-label="Vorheriger Tag">‹ Vorheriger</a>
+                @if (date != _today)
+                {
+                    <a href="tag">Heute</a>
+                }
+                <a href="@Link(date.AddDays(1))" aria-label="Nächster Tag">Nächster ›</a>
+            </nav>
+        </div>
+        @if (_hasKey && date >= _today)
+        {
+            <button type="button" class="primary" disabled="@(Chat.IsBusy || _day is null)" @onclick="SuggestAsync">
+                @(Chat.IsBusy ? "Claude arbeitet …" : "Alternativen vorschlagen")
+            </button>
+        }
+    </header>
+
+    <div class="stack">
+        @if (!_hasKey && date >= _today)
+        {
+            <p>Für Vorschläge fehlt noch dein Claude-API-Key. <a href="einstellungen">Zu den Einstellungen</a></p>
+        }
+        @if (_error is not null)
+        {
+            <p role="alert" class="error">@_error</p>
+        }
+        @if (Chat.Notice(null) is { } notice)
+        {
+            <p role="alert" class="error">@notice</p>
+        }
+        @if (Chat.IsBusy && Chat.BusyDate == date)
+        {
+            <p role="status" class="muted">@Chat.Activity</p>
+        }
+
+        <div class="columns">
+            <DayValuesCard Values="DayValues.Of(Sync.Snapshot, date)" Date="date" />
+
+            <div class="stack day-side">
+                <section class="card">
+                    <h2>Geplant</h2>
+                    @if (Sessions.Count == 0)
+                    {
+                        <p class="muted">@(Planner.Plan?.WeekOf(date) is null ? "Für diesen Tag gibt es keinen Trainingsplan." : "Kein Training geplant.")</p>
+                    }
+                    @foreach (var session in Sessions)
+                    {
+                        <div class="session @(session.KeySession ? "key" : null)" @key="session.Id">
+                            <p><Icon Name="@Format.SportIcon(session.Sport)" Size="16" /> @session.Name</p>
+                            <p class="muted">@Format.SessionDetails(session)@(session.KeySession ? " · Schlüsseleinheit" : "")@(session.Status == PlanSessionStatus.Planned ? "" : $" · {Format.SessionStatusName(session.Status)}")</p>
+                            <p>@session.Description</p>
+                            <SessionSteps Session="session" />
+                        </div>
+                    }
+                </section>
+
+                @if (_day is { } day && date <= _today)
+                {
+                    <section class="card">
+                        <div class="card-header">
+                            <h2>Selbstcheck</h2>
+                            <span role="status" class="muted">@_status</span>
+                        </div>
+                        <p class="muted">1 ist schlecht, 5 ist sehr gut.</p>
+                        <RatingScale Label="Schlafgefühl" @bind-Value="day.Sleep" @bind-Value:after="SaveCheckAsync" />
+                        <RatingScale Label="Beine" @bind-Value="day.Legs" @bind-Value:after="SaveCheckAsync" />
+                        <RatingScale Label="Motivation" @bind-Value="day.Motivation" @bind-Value:after="SaveCheckAsync" />
+                        <label for="notizen">Wie geht es dir?</label>
+                        <textarea id="notizen" rows="3" maxlength="1000" placeholder="Zum Beispiel: Beine schwer vom Badminton"
+                                  @bind="day.Notes" @bind:after="SaveCheckAsync"></textarea>
+                    </section>
+                }
+            </div>
+        </div>
+
+        @if (_selected is { } selected)
+        {
+            <DayOptionCard Option="selected.Option" Selected="true">
+                <button type="button" @onclick="UnselectAsync">Auswahl aufheben</button>
+                <span class="muted">Geplant: @selected.Planned</span>
+            </DayOptionCard>
+        }
+        @if (Options.Count > 0)
+        {
+            <div class="columns">
+                @foreach (var option in Options)
+                {
+                    <DayOptionCard Option="option">
+                        @if (date >= _today)
+                        {
+                            <button type="button" @onclick="() => SelectAsync(option)">Auswählen</button>
+                        }
+                    </DayOptionCard>
+                }
+            </div>
+        }
+
+        @if (_hasKey && (date >= _today || Chat.Turns(date).Count > 0))
+        {
+            <CoachChatPanel Date="date" ReadOnly="date < _today" @key="date" />
+        }
+
+        <p class="muted">
+            Datenschutz: Bei Vorschlägen und im Chat gehen deine Nachrichten, der Selbstcheck samt Freitext, die Werte des Tages, die Einheiten der
+            letzten 3 Tage, der Plan der Woche, dein Trainingsprofil sowie Regeln und nächste Events deiner Saison an die Claude API von Anthropic.
+            Trainingsvorschläge, keine medizinische Beratung.
+        </p>
+    </div>
+}
+
+@code {
+    private readonly DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
+    private DateOnly? _date;
+    private TrainingDay? _day;
+    private DayOverride? _selected;
+    private bool _hasKey;
+    private string? _error;
+    private string? _status;
+
+    [Parameter] public string? Datum { get; set; }
+
+    private IReadOnlyList<PlanSession> Sessions => Planner.Plan?.SessionsOn(_date!.Value) ?? [];
+
+    /// <summary>Vorschläge ohne die gewählte Option, die eine eigene Karte hat.</summary>
+    private List<DayOption> Options => (_day?.Options ?? []).Where(o => !Same(o, _selected?.Option)).ToList();
+
+    protected override void OnInitialized()
+    {
+        Chat.Changed += Refresh;
+        _hasKey = Claude.HasKey;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        (_day, _selected, _error, _status) = (null, null, null, null);
+        _date = Datum is null ? _today
+            : DateOnly.TryParseExact(Datum, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+                && parsed > DateOnly.MinValue.AddDays(14) && parsed < DateOnly.MaxValue.AddDays(-14) ? parsed : null;
+        if (_date is not { } date)
+        {
+            return;
+        }
+
+        await Planner.MatchAsync(Sync.Snapshot);
+        await Chat.LoadAsync(date);
+        var day = await Days.LoadAsync(date);
+        var selected = await Days.LoadOverrideAsync(date, Planner.Plan);
+        // Inzwischen kann schon zum nächsten Tag geblättert worden sein.
+        if (_date == date)
+        {
+            (_day, _selected) = (day, selected);
+        }
+    }
+
+    private static string Link(DateOnly date) => "tag/" + date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static bool Same(DayOption a, DayOption? b) =>
+        b is not null && (a.Title, a.Reason, a.Sport, a.Intensity, a.Duration) == (b.Title, b.Reason, b.Sport, b.Intensity, b.Duration);
+
+    private async Task SuggestAsync()
+    {
+        var date = _date!.Value;
+        if (_day is { HasCheck: true } && !await TryAsync(() => Days.SaveCheckAsync(_day)))
+        {
+            return;
+        }
+        await Chat.SuggestAsync(date);
+    }
+
+    private async Task SaveCheckAsync()
+    {
+        var day = _day;
+        if (day is not null && await TryAsync(() => Days.SaveCheckAsync(day)) && day == _day)
+        {
+            _status = "Gespeichert";
+        }
+    }
+
+    private Task SelectAsync(DayOption option)
+    {
+        var selected = DayOverride.Create(_date!.Value, option, Planner.Plan);
+        return TryAsync(async () =>
+        {
+            await Days.SelectAsync(selected);
+            _selected = _date == selected.Date ? selected : _selected;
+        });
+    }
+
+    private Task UnselectAsync()
+    {
+        var date = _date!.Value;
+        return TryAsync(async () =>
+        {
+            await Days.UnselectAsync(date);
+            _selected = _date == date ? null : _selected;
+        });
+    }
+
+    private async Task<bool> TryAsync(Func<Task> change)
+    {
+        _error = null;
+        try
+        {
+            await change();
+            return true;
+        }
+        catch (Exception e) when (e is DbUpdateException or DbException)
+        {
+            _error = "Das ließ sich nicht speichern. Bitte versuche es noch einmal.";
+            return false;
+        }
+    }
+
+    // Kommt aus einem anderen Thread, deshalb über InvokeAsync.
+    private void Refresh() => _ = InvokeAsync(async () =>
+    {
+        if (!Chat.IsBusy && _day is { } day)
+        {
+            // Nur die Vorschläge neu laden, der Selbstcheck wird vielleicht gerade bearbeitet.
+            day.Options = (await Days.LoadAsync(day.Date)).Options;
+        }
+        StateHasChanged();
+    });
+
+    public void Dispose() => Chat.Changed -= Refresh;
+}

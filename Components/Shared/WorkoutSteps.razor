@@ -9,7 +9,7 @@
             }
             else
             {
-                <p>@TypeName(step.Type) · @Format.Duration(step.Duration)</p>
+                <p>@StepProposal.TypeName(step.Type) · @Format.StepDuration(step.Duration)</p>
                 @if (step.Target is { } target)
                 {
                     <p class="muted">Ziel: @TargetText(target)</p>
@@ -30,16 +30,10 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<WorkoutStep> Steps { get; set; } = [];
 
-    private static string TypeName(StepType type) => type switch
+    private static string TargetText(StepTarget target) => target.Kind switch
     {
-        StepType.WarmUp => "Aufwärmen",
-        StepType.Interval => "Intervall",
-        StepType.Recovery => "Erholung",
-        StepType.CoolDown => "Abkühlen",
-        _ => "Wiederholen"
+        TargetKind.Power => $"Leistung, {Format.Target(target)}",
+        TargetKind.HeartRate => $"Herzfrequenz, benutzerdefiniert, {Format.Target(target)}",
+        _ => $"Anstrengung, {Format.Target(target)} von 10"
     };
-
-    private static string TargetText(StepTarget target) => target.Kind == TargetKind.Power
-        ? $"Leistung, {target.Min}–{target.Max} W"
-        : $"Herzfrequenz, benutzerdefiniert, {target.Min}–{target.Max} bpm";
 }
