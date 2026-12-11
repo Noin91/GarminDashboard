@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
@@ -7,6 +7,17 @@
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
     <!-- Das Testprojekt liegt im Unterordner und gehört nicht zur App. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);GarminDashboard.Tests/**</DefaultItemExcludes>
+    <UserSecretsId>d933f772-8c42-41a4-9df7-61fbedd09ce3</UserSecretsId>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="Prompts/**" CopyToPublishDirectory="PreserveNewest" />
+    <PackageReference Include="Anthropic" Version="13.20.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
+  </ItemGroup>
 
 </Project>

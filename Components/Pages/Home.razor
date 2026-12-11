@@ -11,7 +11,7 @@
             @_now.ToString("dddd, d. MMMM yyyy")
             @if (Sync.Snapshot is { } s)
             {
-                <span>&nbsp;· Daten von @s.FetchedAt.ToString("HH:mm")</span>
+                <span>&nbsp;· Daten @(s.FetchedAt.Date == _now.Date ? $"von {s.FetchedAt:HH:mm}" : $"vom {s.FetchedAt:dd.MM., HH:mm}")</span>
                 @if (s.IsSampleData)
                 {
                     <span>&nbsp;· Beispieldaten</span>
@@ -36,11 +36,16 @@
 else
 {
     var night = data.LastNight;
-    var tip = Recommendations.Get(data.TrainingReadiness, night?.Hrv, data.HrvAverage, night?.Duration);
+    // Aus alten Werten keine Empfehlung für heute ableiten.
+    var isCurrent = night?.Date == DateOnly.FromDateTime(_now);
+    var tip = isCurrent
+        ? Recommendations.Get(data.TrainingReadiness, night?.Hrv, data.HrvAverage, night?.Duration)
+        : new Recommendation(Rating.Unknown, "Keine aktuelle Empfehlung",
+            "Für letzte Nacht liegen noch keine Werte vor. Bitte synchronisiere deine Daten.");
 
     <div class="stack">
         <section class="card recommendation">
-            <ReadinessRing Value="data.TrainingReadiness" Rating="tip.Rating" />
+            <ReadinessRing Value="@(isCurrent ? data.TrainingReadiness : null)" Rating="tip.Rating" />
             <div>
                 <StatusBadge Rating="tip.Rating" />
                 <h2>@tip.Title</h2>

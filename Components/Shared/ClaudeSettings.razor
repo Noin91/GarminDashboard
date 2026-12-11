@@ -1,0 +1,103 @@
+@using Anthropic.Exceptions
+@inject ApiKeyStore Keys
+@inject ClaudeService Claude
+
+<section class="card stack">
+    <h2>Claude</h2>
+    <p>@(_hasKey ? "Ein API-Key ist hinterlegt." : "Noch kein API-Key hinterlegt.")</p>
+
+    <form class="key-form" @onsubmit="SaveAsync">
+        <label for="claude-key">@(_hasKey ? "Neuer API-Key" : "API-Key")</label>
+        <input id="claude-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"
+               @bind="_input" @bind:event="oninput" />
+        <div class="button-row">
+            <button type="submit" disabled="@(_busy || string.IsNullOrWhiteSpace(_input))">
+                @(_busy ? "Wird geprüft …" : "Speichern")
+            </button>
+            @if (_hasKey)
+            {
+                <button type="button" disabled="@_busy" @onclick="Delete">Key entfernen</button>
+            }
+        </div>
+    </form>
+
+    @if (_error is not null)
+    {
+        <p role="alert" class="error">@_error</p>
+    }
+    <p role="status">@_status</p>
+
+    <p class="muted small">
+        Der Key liegt nur auf diesem Mac in den dotnet user-secrets und wird nie wieder angezeigt.
+        Wenn du chattest, gehen deine Nachrichten, die Garmin-Werte und der Trainingsplan an die Claude API von Anthropic.
+        Die Nutzung wird nach Tokens abgerechnet, getrennt vom claude.ai-Abo.
+    </p>
+</section>
+
+@code {
+    private string _input = "";
+    private bool _hasKey;
+    private bool _busy;
+    private string? _error;
+    private string? _status;
+
+    protected override void OnInitialized() => _hasKey = Keys.Read() is not null;
+
+    private async Task SaveAsync()
+    {
+        var key = _input.Trim();
+        _error = _status = null;
+        if (!key.StartsWith("sk-ant-", StringComparison.Ordinal) || key.Any(c => c is <= ' ' or > '~'))
+        {
+            _error = "Das sieht nicht wie ein Claude-API-Key aus. Er beginnt mit „sk-ant-“.";
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var message = "Key geprüft und gespeichert.";
+            try
+            {
+                await Claude.CheckAsync(key);
+            }
+            catch (Exception e) when (e is not (AnthropicUnauthorizedException or AnthropicForbiddenException))
+            {
+                // Zum Beispiel offline: Der Key kann trotzdem gültig sein.
+                message = "Key gespeichert, aber noch nicht geprüft. " + ClaudeService.ErrorMessage(e);
+            }
+
+            Keys.Save(key);
+            _input = "";
+            _hasKey = true;
+            _status = message;
+        }
+        catch (Exception e) when (e is AnthropicUnauthorizedException or AnthropicForbiddenException)
+        {
+            _error = "Claude hat diesen Key abgelehnt. Er wurde nicht gespeichert.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            _error = "Der Key ließ sich nicht speichern. Bitte prüfe die Datei der dotnet user-secrets.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Delete()
+    {
+        _error = _status = null;
+        try
+        {
+            Keys.Delete();
+            _hasKey = false;
+            _status = "Key entfernt.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            _error = "Der Key ließ sich nicht entfernen. Bitte prüfe die Datei der dotnet user-secrets.";
+        }
+    }
+}

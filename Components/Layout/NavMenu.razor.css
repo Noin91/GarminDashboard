@@ -8,12 +8,13 @@
     top: 0;
     height: 100vh;
     padding: 1.5rem 1rem;
+    background: var(--bg);
     border-right: 1px solid var(--border);
 }
 
 .brand {
     padding: 0 0.75rem 1rem;
-    font-weight: 600;
+    font-weight: var(--fw-medium);
 }
 
 .nav ::deep a {
@@ -33,7 +34,8 @@
 
 .nav ::deep a.active {
     color: var(--text);
-    background: var(--surface);
+    background: var(--surface-raised);
+    font-weight: var(--fw-medium);
 }
 
 @media (max-width: 640px) {

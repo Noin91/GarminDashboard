@@ -4,17 +4,18 @@ namespace GarminDashboard.Services;
 public record GarminSnapshot(
     DateTime FetchedAt,
     bool IsSampleData,
-    int? TrainingReadiness,
     IReadOnlyList<Night> Nights,
     IReadOnlyList<TrainingActivity> Activities)
 {
     private const int MinNightsForAverage = 3;
 
-    /// <summary>Die letzten sieben Nächte, älteste zuerst.</summary>
+    /// <summary>Die Nächte der letzten sieben Tage bis zur jüngsten, älteste zuerst.</summary>
     public IReadOnlyList<Night> LastSevenNights { get; } =
-        Nights.OrderBy(n => n.Date).TakeLast(7).ToList();
+        Nights.Where(n => n.Date > Nights.Max(m => m.Date).AddDays(-7)).OrderBy(n => n.Date).ToList();
 
     public Night? LastNight => LastSevenNights.LastOrDefault();
+
+    public int? TrainingReadiness => LastNight?.TrainingReadiness;
 
     public TrainingActivity? LastActivity => Activities.MaxBy(a => a.Start);
 
@@ -46,11 +47,13 @@ public record Night(DateOnly Date)
     public string? HrvStatus { get; init; }
     public int? BodyBatteryMorning { get; init; }
     public int? BodyBatteryCharged { get; init; }
+    public int? TrainingReadiness { get; init; }
 }
 
-public enum Sport { Cycling, Strength, Badminton, Other }
+public enum Sport { Strength, Swimming, Cycling, Running, Hiking, Badminton, Other }
 
-public record TrainingActivity(DateTime Start, Sport Sport, string Name, TimeSpan Duration)
+/// <param name="Id">Eindeutige Kennung, verhindert Doppelte beim Synchronisieren.</param>
+public record TrainingActivity(string Id, DateTime Start, Sport Sport, string Name, TimeSpan Duration)
 {
     public int? AveragePower { get; init; }
     public int? NormalizedPower { get; init; }

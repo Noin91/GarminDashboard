@@ -31,7 +31,7 @@ GarminDashboard/
     MockGarminClient.cs     Beispieldaten für Entwicklung ohne Key
     SyncService.cs          holt Daten und speichert sie in SQLite
     ClaudeExportService.cs  baut die Markdown-Zusammenfassung
-  Data/                     DbContext, Entities, Migrations
+  Persistence/              DbContext, GarminStore, Migrations (nicht `Data/`: macOS und Git verwechseln es mit `data/`)
   wwwroot/
     app.css                 Farben als CSS-Variablen
     lib/tabler-icons/       Icons lokal, kein CDN
@@ -63,29 +63,69 @@ Solange die echten Endpunkte nicht bekannt sind, immer mit `UseMock: true` arbei
 - Wenn eine Änderung Sicherheit berührt, kurz erklären, was sie schützt.
 
 ## Design
-Dunkles Design in Navy, Schwarz und Weiß. Flach, ohne Schatten und Verläufe. Alle Farben als CSS-Variablen in `wwwroot/app.css`, nirgends hart codieren.
+Dunkle Farbpalette „Midnight“: fast schwarze, leicht bläuliche Flächen mit hellblauem Akzent. Flach, ohne Schatten und Verläufe. Alle Farben als CSS-Variablen in `wwwroot/app.css`, keine Hex-Werte außerhalb dieser Datei.
 
 ```css
 :root {
-  --bg:             #05070D; /* Hintergrund, fast schwarz mit Navy-Hauch */
-  --surface:        #0F1B33; /* Navy, Karten */
-  --surface-raised: #16264A; /* Navy hell, Kacheln in Karten */
-  --border:         #24365E;
-  --text:           #FFFFFF;
-  --text-muted:     #AEB8CC;
-  --accent:         #5B9BFF; /* Diagrammlinien, Links, Fokus */
-  --good:           #3FB37F;
-  --medium:         #E8A33D;
-  --bad:            #E5534B;
+  --bg:             #0A0C10; /* Sidebar */
+  --bg-content:     #0F1218; /* Inhaltsfläche */
+  --surface:        #12161D;
+  --surface-raised: #1A2029;
+  --surface-muted:  #262D38; /* inaktive Balken, Trennflächen */
+  --border:         rgba(255,255,255,0.05);
+  --text:           #F3F4F6;
+  --text-muted:     #8B93A1;
+  --text-subtle:    #768090; /* nur auf --bg und --surface, sonst zu wenig Kontrast */
+  --accent:         #6EA8FE; /* Diagrammlinien, aktive Balken, Fokus */
+  --accent-soft:    rgba(110,168,254,0.12);
+  --accent-text:    #9EC1FF; /* Links, Pill-Text */
+  --good:           #4CC38A;
+  --good-soft:      rgba(76,195,138,0.12);
+  --good-text:      #6FD3A0;
+  --medium:         #E3B341;
+  --medium-soft:    rgba(227,179,65,0.12);
+  --medium-text:    #E9C46A;
+  --bad:            #F0716B;
+  --bad-soft:       rgba(240,113,107,0.12);
+  --bad-text:       #F4948F;
   --radius:         8px;
   --radius-card:    12px;
+
+  --fs-page:        22px; /* Seitenüberschrift */
+  --fs-metric:      22px; /* Kennzahlen */
+  --fs-title:       15px; /* Kartentitel */
+  --fs-body:        13px; /* Fließtext, Navigation, Buttons */
+  --fs-meta:        12px; /* Metadaten, Labels, Diagramme */
+  --fw-regular:     400;
+  --fw-title:       450;
+  --fw-medium:      500;
 }
 ```
 
+Schrift: **Inter als variable Schrift** (`wwwroot/lib/inter/InterVariable.woff2`, lokal, OFL-Lizenz), `font-optical-sizing: auto`.
+Auf `body`: `-webkit-font-smoothing: antialiased`, `-moz-osx-font-smoothing: grayscale`, `text-rendering: optimizeLegibility`.
+
+| Element | Größe | Gewicht | Weiteres |
+|---|---|---|---|
+| Seitenüberschrift | 22px | 500 | letter-spacing -0.02em |
+| Kartentitel | 15px | 450 | letter-spacing -0.01em |
+| Kennzahlen (große Zahlen) | 22px | 400 | Tabellenziffern (tnum) |
+| Fließtext | 13px | 400 | line-height 1.6 |
+| Metadaten und Labels | 12px | 400 | |
+| Navigation | 13px | 400, aktiver Punkt 500 | |
+
 Regeln:
-- Ampelfarben nur für Bewertungen (Badges: Hintergrund mit ca. 13 % Deckkraft, Rahmen in voller Farbe, Text eine hellere Stufe).
-- Genau ein weißer Primär-Button pro Seite: „Für Claude exportieren“. Alle anderen Buttons transparent mit Rahmen.
-- Kontraste müssen WCAG AA erfüllen.
+- Ampelfarben nur für Bewertungen und Fehler.
+- Status-Pills: Hintergrund `*-soft`, Text `*-text`, kein Rahmen, `border-radius: 999px`.
+- Genau ein weißer Primär-Button pro Seite: „Für Claude exportieren“ (Hintergrund `--text`, Schrift `--bg`).
+  Alle anderen Buttons sind sekundär: nur Text in `--text-muted`, ohne Rahmen.
+- Navigation: Hintergrund `--bg`, aktiver Punkt `--surface-raised`. Die Inhaltsfläche ist mit `--bg-content` etwas heller, dazwischen `--border`.
+- Icon-Kacheln: `--surface-raised`. Gesundheits-Icons `--accent`, Sport-Icons `--text`, Meta-Icons `--text-muted`.
+- Diagramme: aktive Werte `--accent` (z. B. letzte Nacht), übrige Balken `--surface-muted`, Hilfslinien `--border`.
+  Weil `--surface-muted` wenig Kontrast hat, steht der Wert immer als Text am Balken.
+- Kontraste müssen WCAG AA erfüllen. `--text-subtle` nur auf `--bg` und `--surface` verwenden.
+- Kein Text unter 12px und kein Gewicht unter 400, auch nicht in Diagrammen (SVG-Text nicht mitskalieren).
+- Schriftgrößen und Gewichte nur über die CSS-Variablen setzen.
 - Bootstrap-Styles und Bootstrap-Icons aus der Blazor-Vorlage entfernen.
 
 ## Icons
@@ -102,7 +142,7 @@ Die Startseite ist das Erste, was ich morgens öffne. Aufbau von oben nach unten
 1. **Kopfzeile:** Datum und Zeitpunkt der Daten („Daten von 06:24“), darunter die Begrüßung je nach Uhrzeit
    („Guten Morgen“ bis 11 Uhr, „Guten Tag“ bis 18 Uhr, sonst „Guten Abend“) mit Namen.
    Der Name kommt aus `appsettings.json` (`"Dashboard": { "UserName": "..." }`), nicht hart codiert.
-   Rechts ein Button „Synchronisieren“ (transparent mit Rahmen).
+   Rechts ein sekundärer Button „Synchronisieren“.
 2. **Tagesempfehlung (große Karte):** Ring mit der Trainingsbereitschaft in Ampelfarbe, Titel mit Empfehlung,
    Badge mit Bewertung, ein Satz Begründung. Regel:
    - Bereitschaft über 50 und Nacht-HFV im Normalbereich (≥ 7-Tage-Schnitt minus 10 %): „Intensive Einheit möglich“ (gut)

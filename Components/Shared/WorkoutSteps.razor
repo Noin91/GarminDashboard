@@ -1,0 +1,45 @@
+<ol class="steps">
+    @foreach (var step in Steps)
+    {
+        <li>
+            @if (step.Type == StepType.Repeat)
+            {
+                <p>Wiederholen: @step.Count ×</p>
+                <WorkoutSteps Steps="step.Steps" />
+            }
+            else
+            {
+                <p>@TypeName(step.Type) · @Format.Duration(step.Duration)</p>
+                @if (step.Target is { } target)
+                {
+                    <p class="muted">Ziel: @TargetText(target)</p>
+                }
+                @if (step.Cadence is { } cadence)
+                {
+                    <p class="muted">Trittfrequenz: @cadence U/min</p>
+                }
+                @if (step.Note is not null)
+                {
+                    <p class="muted">@step.Note</p>
+                }
+            }
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<WorkoutStep> Steps { get; set; } = [];
+
+    private static string TypeName(StepType type) => type switch
+    {
+        StepType.WarmUp => "Aufwärmen",
+        StepType.Interval => "Intervall",
+        StepType.Recovery => "Erholung",
+        StepType.CoolDown => "Abkühlen",
+        _ => "Wiederholen"
+    };
+
+    private static string TargetText(StepTarget target) => target.Kind == TargetKind.Power
+        ? $"Leistung, {target.Min}–{target.Max} W"
+        : $"Herzfrequenz, benutzerdefiniert, {target.Min}–{target.Max} bpm";
+}

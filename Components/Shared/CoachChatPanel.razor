@@ -1,0 +1,96 @@
+@implements IDisposable
+@inject CoachChat Chat
+@inject ApiKeyStore Keys
+@inject SyncService Sync
+
+<section class="card chat">
+    <div class="card-header">
+        <h2>Chat mit Claude</h2>
+        @if (Chat.Turns.Count > 0)
+        {
+            <button type="button" disabled="@Chat.IsBusy" @onclick="Chat.Clear">Neuer Chat</button>
+        }
+    </div>
+
+    @if (!_hasKey)
+    {
+        <p class="muted">Zum Chatten fehlt noch dein Claude-API-Key. <a href="einstellungen">Zu den Einstellungen</a></p>
+    }
+    else
+    {
+        @if (Sync.Snapshot is null)
+        {
+            <div class="muted">
+                <p>Claude kennt deinen Trainingsplan, aber noch keine Garmin-Werte.</p>
+                <SyncButton OnSynced="Refresh" />
+            </div>
+        }
+
+        <div class="chat-log">
+            <div class="chat-turns" role="log" aria-label="Chatverlauf" aria-busy="@(Chat.IsBusy ? "true" : "false")">
+                @if (Chat.Turns.Count == 0)
+                {
+                    <p class="muted">Frag zum Beispiel: „Was soll ich heute trainieren?“</p>
+                }
+                @foreach (var turn in Chat.Turns)
+                {
+                    <div class="@(turn.FromUser ? "bubble bubble-user" : "bubble")">
+                        <p class="muted">@(turn.FromUser ? "Du" : "Claude")</p>
+                        <div class="bubble-text">@(turn.Text.Length > 0 ? turn.Text : "Denkt nach …")</div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (Chat.Notice is not null)
+        {
+            <p role="alert" class="error">@Chat.Notice</p>
+        }
+
+        <form class="chat-form" @onsubmit="SendAsync">
+            <input type="text" aria-label="Nachricht an Claude" placeholder="Nachricht an Claude" maxlength="2000"
+                   autocomplete="off" @bind="_draft" @bind:event="oninput" />
+            <button type="submit" disabled="@(Chat.IsBusy || string.IsNullOrWhiteSpace(_draft))">
+                <Icon Name="send" /> Senden
+            </button>
+        </form>
+        @if (Chat.TokensUsed > 0)
+        {
+            <p class="muted small">Verbrauch seit dem Laden der Seite: @Chat.TokensUsed.ToString("N0") Tokens</p>
+        }
+    }
+</section>
+
+@code {
+    private readonly CancellationTokenSource _leaving = new();
+    private string _draft = "";
+    private bool _hasKey;
+
+    protected override void OnInitialized() => _hasKey = Keys.Read() is not null;
+
+    // Leerer Handler: Nach dem Ereignis zeichnet Blazor die Seite neu.
+    private static void Refresh() { }
+
+    private async Task SendAsync()
+    {
+        var text = _draft.Trim();
+        if (text.Length == 0 || Chat.IsBusy)
+        {
+            return;
+        }
+
+        _draft = "";
+        var sent = await Chat.SendAsync(text, StateHasChanged, _leaving.Token);
+        if (!sent && _draft.Length == 0)
+        {
+            // Nicht beantwortet: Text zum erneuten Senden zurückgeben.
+            _draft = text;
+        }
+    }
+
+    public void Dispose()
+    {
+        _leaving.Cancel();
+        _leaving.Dispose();
+    }
+}

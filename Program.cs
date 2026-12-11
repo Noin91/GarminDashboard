@@ -1,7 +1,10 @@
 using System.Globalization;
 using System.Net;
 using GarminDashboard.Components;
+using GarminDashboard.Persistence;
 using GarminDashboard.Services;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("de-DE");
 CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo("de-DE");
@@ -16,17 +19,49 @@ builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, p
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-if (!builder.Configuration.GetValue<bool>("Garmin:UseMock"))
+var useMock = builder.Configuration.GetValue<bool>("Garmin:UseMock");
+if (!useMock)
 {
     throw new InvalidOperationException(
         "Der echte Garmin-Client fehlt noch. Bitte mit Garmin:UseMock = true starten (Umgebung Development).");
 }
+// Eigene Datei für Beispieldaten, damit sie nie in den echten Verlauf geraten.
+var dataFolder = Path.Combine(
+    builder.Environment.ContentRootPath, builder.Configuration["Database:Folder"] ?? "data");
+var connection = new SqliteConnectionStringBuilder
+{
+    DataSource = Path.Combine(dataFolder, useMock ? "garmin-mock.db" : "garmin.db")
+};
+builder.Services.AddDbContextFactory<GarminDbContext>(options => options.UseSqlite(connection.ToString()));
+builder.Services.AddSingleton<GarminStore>();
+
 builder.Services.AddSingleton<IGarminClient, MockGarminClient>();
+builder.Services.AddSingleton<MockTrainingPlan>();
+builder.Services.AddSingleton<TrainingPlan>();
+builder.Services.AddSingleton(new ApiKeyStore(ApiKeyStore.DefaultPath));
+builder.Services.AddSingleton<ClaudeService>();
+builder.Services.AddScoped<CoachChat>();
 builder.Services.AddSingleton<SyncService>();
 builder.Services.AddSingleton<RecommendationService>();
 builder.Services.AddSingleton<ClaudeExportService>();
 
 var app = builder.Build();
+
+// Nur der eigene Benutzer darf den Ordner mit den Gesundheitsdaten öffnen.
+if (OperatingSystem.IsWindows())
+{
+    Directory.CreateDirectory(dataFolder);
+}
+else
+{
+    Directory.CreateDirectory(
+        dataFolder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+}
+await using (var db = await app.Services.GetRequiredService<IDbContextFactory<GarminDbContext>>().CreateDbContextAsync())
+{
+    await db.Database.MigrateAsync();
+}
+await app.Services.GetRequiredService<SyncService>().LoadAsync();
 
 if (!app.Environment.IsDevelopment())
 {

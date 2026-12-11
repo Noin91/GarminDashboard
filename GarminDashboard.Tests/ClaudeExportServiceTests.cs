@@ -24,7 +24,7 @@ public class ClaudeExportServiceTests
     public void Fehlende_Werte_werden_gekennzeichnet()
     {
         var night = new Night(new DateOnly(2026, 1, 1));
-        var text = _service.Build(new GarminSnapshot(new DateTime(2026, 1, 1), false, null, [night], []));
+        var text = _service.Build(new GarminSnapshot(new DateTime(2026, 1, 1), false, [night], []));
 
         Assert.Contains("Trainingsbereitschaft: nicht verfügbar", text);
         Assert.Contains("HFV: nicht verfügbar, 7-Tage-Schnitt nicht verfügbar", text);
